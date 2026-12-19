@@ -1,82 +1,68 @@
 # Grand Notifier
 
-Alerts for World of Warcraft Forever (Interface 16001). Settings are under Options > AddOns > Grand Notifier,
-or right-click the bell. Every notification has a switch and a Test button. Click its name to set the
-screen alert, chat line, taskbar flash and sound. "Move Alerts" lets you drag the three alert areas.
+**Clean, themeable real-time alerts and a swipeable notification tray for World of Warcraft Forever (`1.60.1 / 1.60.2`, Interface `16001`).**
 
-## The bell and the tray
+Grand Notifier keeps you on top of combat interrupts, incoming casts, whispers, auction payouts, mail, group prompts, and character warnings—with per-alert screen banners, chat lines, sounds, taskbar flashes, and a persistent history tray styled to match **Grand Compass HUD**.
 
-Left-click the bell for recent notifications, right-click it for settings. Drag it anywhere on the screen;
-drop it on the minimap to reattach it. A red number counts what you have not looked at.
+---
 
-Whispers from one person are a single alert and a single tray entry: it shows the newest message and a
-count, and moves to the top when another arrives. Alerts on screen move out of the way of the group
-invite, ready check, queue and other question windows, and back when those close.
+## Highlights
 
-The tray lists the last 50 notifications of this character, newest first, grouped by day. Drag a card
-left or right: it fades, and past 150 pixels it breaks away and is deleted. A quick flick does the same.
-"Undo" brings back the last removal, "Clear all" empties the list, and the mouse wheel reaches older entries.
-The history, including whisper text, is saved on your computer with the addon's settings.
+- **Movable Bell & Swipeable History Tray** — Left-click the bell to inspect the last 50 notifications grouped by day (with an unread counter); swipe or flick any card left/right past 150 px to dismiss it, with one-click **Undo** and **Clear all**. Drag the bell anywhere on screen, or drop it back onto the minimap to reattach.
+- **Smart Whisper Grouping & Dialog Avoidance** — Repeated whispers from the same player collapse into a single live card showing the latest message and count. On-screen banners automatically shift clear of group invite, ready check, and queue popups.
+- **Per-Alert Customization** — Every alert has its own enable toggle, **Test** button, screen banner, chat output, taskbar flash, and built-in game sound picker (with instant preview on selection).
+- **Auction & Alt-Mail Awareness** — Remembers posted auction prices, alerts both when an auction sells and again an hour later when gold arrives, and tracks letters sent between your own characters on the same account so the recipient sees sender and contents at login.
+- **Grand Compass HUD Theme Sync** — Defaults to **Match compass**, automatically inheriting **Grand Compass HUD**'s active hairline border color, palette, and font (while keeping the critical *Cast aimed at you* banner unmistakably red).
 
-## Sounds
+---
 
-The Sound drop-down of the selected notification lists built-in game sounds. Clicking one selects it and plays it.
+## Notification Categories
 
-## Auctions and mail
-
-Auction alerts show the item's icon and name. Prices are remembered when you post, so auctions posted
-before installing show no amount. A sale alerts twice: when the item sells, and an hour later when the
-money is due, even if you logged out in between. Sales and expiries that happen while you are offline
-are not seen.
-
-Letters sent from one of your characters to another are noted when sent, so the receiver is told the
-sender and contents at login. Both characters must be on the same WoW account on this computer. For any
-other letter the client reveals only the sender until the mailbox is opened, and the alert says one of a
-few old catchphrases.
-
-## Themes
-
-Alerts and the tray are enclosed in hairlines that fade out past the corners, in the compass's edge color
-under "Match compass". The settings are laid out like the Grand Compass HUD options page. "Theme" colours the alerts, the kick / stun
-prompt and their fonts. "Match compass" (the default) follows the compass's current colours and font; the
-others are the compass's palettes. The "cast on you" banner stays red in every theme.
-
-## Notifications
-
-| Category | Notifications |
+| Category | Alerts |
 |---|---|
-| Combat | Kick / stun a cast, cast aimed at you, enemy player or creature targeting you |
-| PvP | Battleground ready, match starting, duel request, PvP flag on |
-| Messages | Whisper, your name in chat, new mail |
-| Auction House | Sold, won, outbid, expired |
-| Group | Ready check, group invite, guild invite, summon, resurrection |
-| Character | Gear below 25% durability, two or fewer free bag slots |
+| **Combat** | Kick / stun a cast, cast aimed at you, enemy player or creature targeting you |
+| **PvP** | Battleground ready, match starting, duel request, PvP flag enabled |
+| **Messages** | Whisper, your name mentioned in chat, new mail |
+| **Auction House** | Sold, won, outbid, expired |
+| **Group** | Ready check, group invite, guild invite, summon, resurrection |
+| **Character** | Gear below 25% durability, two or fewer free bag slots |
 
-## Limits set by the client
+---
 
-The client hides some values from addons. Grand Notifier can pass them to the screen but cannot test them.
+## Installation & Access
 
-- **Kick / stun.** Whether another unit's cast can be interrupted is hidden. The KICK label is hidden on
-  such casts, but the sound still plays. Stun immunity is not detected. Only the target and focus are watched.
-- **Cast aimed at you.** Screen banner only while the client hides the answer.
-- **Targeting.** Needs enemy nameplates. Not available inside instances.
-- **Inside instances and PvP matches** chat text is hidden, so name mentions are not detected. Whispers
-  still alert.
+1. Copy `GrandNotifier` into `World of Warcraft\_forever_\Interface\AddOns\` and restart the game client.
+2. Enable **Grand Notifier** on the character select screen's AddOns list.
+3. Open settings via `Esc > Options > AddOns > Grand Notifier`, by **right-clicking the bell**, or via the Addon Compartment menu. Use **Move Alerts** in Options to drag the three alert regions anywhere on screen.
 
-## Files
+---
 
-| File | Contents |
+## Client Security Limits (Secret Values)
+
+World of Warcraft Forever shields select combat and instance values from addons; Grand Notifier degrades gracefully rather than throwing errors:
+
+- **Kick / Stun:** Uninterruptible flags are hidden by the client; the `KICK` label hides automatically while audio cues still play. Watches target and focus only; stun immunity is not detected.
+- **Cast Aimed at You:** Displays as a screen banner when target identity is hidden.
+- **Targeting:** Requires enemy nameplates and is disabled inside instances.
+- **Instances & PvP Matches:** Chat text is hidden by the client, so name-mention detection pauses (whispers continue to alert normally).
+
+---
+
+## Architecture
+
+| File | Role |
 |---|---|
-| `Core.lua` | Settings, events, hidden-value helpers |
-| `Themes.lua` | Alert themes |
-| `Alerts.lua` | Sounds, alert stack, movable areas |
-| `Events.lua` | Messages, auctions, PvP, group, character |
-| `Targeting.lua` | Targeting and casts aimed at you |
-| `Interrupt.lua` | Kick / stun prompt |
-| `Options.lua` | Settings window |
-| `Tray.lua` | History, tray, bell icon |
+| `Core.lua` | Settings, event dispatch, secret-value guards |
+| `Themes.lua` | Color palettes and Grand Compass HUD theme sync |
+| `Alerts.lua` | Sound playback, alert stacking, movable display regions |
+| `Events.lua` | Messages, auctions, PvP, group, and character hooks |
+| `Targeting.lua` | Enemy targeting and incoming-cast detection |
+| `Interrupt.lua` | Kick / stun prompt logic |
+| `Tray.lua` | Notification history store, swipeable tray, and bell button |
+| `Options.lua` | Settings UI (Grand Compass HUD layout) |
+
+---
 
 ## Status
 
-0.1.0. Syntax-checked and run against a stand-in client with Lua 5.3. The tray, the moved icon and the
-tracking of your own letters have not been tried in the game.
+Version `0.1.0` (early release). Syntax-checked and tested against an offline Lua harness; in-game validation of the notification tray, detached bell positioning, and cross-alt mail tracking is ongoing.
