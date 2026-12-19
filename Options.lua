@@ -1,0 +1,430 @@
+local _, GN = ...
+
+-- The settings controls, laid out like the Grand Compass HUD options page and shown both under
+-- Options > AddOns and in their own window, plus /gnot.
+
+local WIDTH, HEIGHT = 660, 600 -- fits the game's Options window
+local ROW = 24
+local COLUMN_X = { 16, 344 }   -- three categories in each column
+
+-- A view is one copy of the controls: the window's or the Options page's.
+local window, views = nil, {}
+
+-- The compass's colours.
+local BORDER, RULE = { 0.6, 0.5, 0.3, 1 }, { 0.55, 0.42, 0.24, 0.8 }
+
+local refreshAll -- defined below; every change redraws both copies of the controls
+
+-- A one pixel gold border around frame, filled with a flat shade.
+local function panel(frame, shade, alpha)
+  local edge = frame:CreateTexture(nil, "BACKGROUND", nil, -1)
+  edge:SetPoint("TOPLEFT", -1, 1)
+  edge:SetPoint("BOTTOMRIGHT", 1, -1)
+  edge:SetColorTexture(unpack(BORDER))
+  local fill = frame:CreateTexture(nil, "BACKGROUND")
+  fill:SetAllPoints()
+  fill:SetColorTexture(shade, shade, shade, alpha)
+end
+
+-- A line of text at x, y from the top left of parent. Returns it.
+local function label(parent, value, x, y, template)
+  local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlight")
+  fs:SetPoint("TOPLEFT", x, y)
+  fs:SetText(value)
+  fs:SetJustifyH("LEFT")
+  return fs
+end
+
+-- A thin rule of width w at x, y.
+local function rule(parent, x, y, w)
+  local line = parent:CreateTexture(nil, "ARTWORK")
+  line:SetPoint("TOPLEFT", x, y)
+  line:SetSize(w, 1)
+  line:SetColorTexture(unpack(RULE))
+end
+
+-- A section heading with a rule under it. Returns the heading's text.
+local function header(parent, value, x, y, w)
+  local fs = label(parent, value, x, y, "GameFontNormalLarge")
+  rule(parent, x, y - 22, w)
+  return fs
+end
+
+-- A push button. Returns it.
+local function button(parent, value, x, y, w, onClick)
+  local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+  b:SetSize(w, 24)
+  b:SetPoint("TOPLEFT", x, y)
+  b:SetText(value)
+  b:SetScript("OnClick", GN.Guard("button " .. value, onClick))
+  return b
+end
+
+-- The compass's tooltip: a white title and a wrapped grey explanation. title and body are functions.
+local function tooltip(frame, title, body)
+  frame:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText(title(), 1, 1, 1)
+    GameTooltip:AddLine(body(), 0.8, 0.8, 0.8, true)
+    GameTooltip:Show()
+  end)
+  frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+-- A tooltip with fixed words.
+local function tip(frame, title, body)
+  tooltip(frame, function() return title end, function() return body end)
+end
+
+-- A check box at x, y with an optional label beside it. onClick receives the new state. Returns it.
+local function check(parent, value, x, y, onClick)
+  local c = CreateFrame("CheckButton", nil, parent)
+  c:SetSize(18, 18)
+  c:SetPoint("TOPLEFT", x + 2, y - 2)
+  panel(c, 0.08, 1)
+  c:SetCheckedTexture("Interface\\Buttons\\UI-CheckBox-Check")
+  c:SetHighlightTexture("Interface\\Buttons\\UI-CheckBox-Highlight", "ADD")
+  if value then
+    local fs = c:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    fs:SetPoint("LEFT", c, "RIGHT", 6, 0)
+    fs:SetText(value)
+    c:SetHitRectInsets(0, -(fs:GetStringWidth() + 6), 0, 0) -- clicking the label counts too
+  end
+  c:SetScript("OnClick", GN.Guard("checkbox", function(self)
+    onClick(self:GetChecked() and true or false)
+    refreshAll()
+  end))
+  return c
+end
+
+-- The compass's drop-down button. Returns it and its text.
+local function dropdown(parent, x, y, width)
+  local b = CreateFrame("Button", nil, parent)
+  b:SetSize(width, 24)
+  b:SetPoint("TOPLEFT", x, y)
+  panel(b, 0.08, 1)
+  b:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+  local arrow = b:CreateTexture(nil, "ARTWORK")
+  arrow:SetSize(18, 18)
+  arrow:SetPoint("RIGHT", -3, 0)
+  arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+  local fs = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  fs:SetPoint("LEFT", 8, 0)
+  fs:SetPoint("RIGHT", arrow, "LEFT", -2, 0)
+  fs:SetJustifyH("LEFT")
+  fs:SetWordWrap(false)
+  return b, fs
+end
+
+local LIST_WIDTH = 200
+
+-- The compass's scrolling list, shared by the sound and theme drop-downs. A click elsewhere closes it.
+-- open(anchor, names, selected, onPick, stay, up) shows it under anchor (above it when up): onPick receives
+-- the index clicked, and stay keeps it open so several choices can be tried.
+local function buildList(parent)
+  local list = CreateFrame("Frame", nil, parent)
+  list:SetFrameStrata("FULLSCREEN_DIALOG")
+  list:SetClampedToScreen(true)
+  list:EnableMouse(true)
+  panel(list, 0.06, 0.98)
+  list:Hide()
+  local catcher = CreateFrame("Button", nil, list)
+  catcher:SetAllPoints(UIParent)
+  catcher:SetFrameLevel(list:GetFrameLevel())
+  catcher:SetScript("OnClick", function() list:Hide() end)
+  local scroll = CreateFrame("ScrollFrame", nil, list, "UIPanelScrollFrameTemplate")
+  scroll:SetPoint("TOPLEFT", 4, -4)
+  scroll:SetPoint("BOTTOMRIGHT", -26, 4)
+  scroll:SetFrameLevel(list:GetFrameLevel() + 2)
+  local child = CreateFrame("Frame", nil, scroll)
+  child:SetSize(LIST_WIDTH - 32, 10)
+  scroll:SetScrollChild(child)
+
+  local cells, pick, owner, keep = {}, nil, nil, false
+  -- Highlights the chosen cell.
+  local function mark(index)
+    for i, cell in ipairs(cells) do cell.chosen:SetShown(i == index) end
+  end
+
+  function list.open(anchor, names, selected, onPick, stay, up)
+    if list:IsShown() and owner == anchor then list:Hide() return end
+    pick, owner, keep = onPick, anchor, stay
+    for i, name in ipairs(names) do
+      local cell = cells[i]
+      if not cell then
+        cell = CreateFrame("Button", nil, child)
+        cell:SetSize(LIST_WIDTH - 32, 22)
+        cell:SetPoint("TOPLEFT", 0, -(i - 1) * 22)
+        cell:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+        cell.chosen = cell:CreateTexture(nil, "BACKGROUND")
+        cell.chosen:SetAllPoints()
+        cell.chosen:SetColorTexture(1, 0.82, 0, 0.15)
+        cell.text = label(cell, "", 6, -5)
+        cell:SetScript("OnClick", GN.Guard("list", function()
+          mark(i)
+          if not keep then list:Hide() end
+          pick(i)
+        end))
+        cells[i] = cell
+      end
+      cell.text:SetText(name)
+      cell:Show()
+    end
+    for i = #names + 1, #cells do cells[i]:Hide() end
+    mark(selected)
+    child:SetHeight(#names * 22)
+    list:SetSize(LIST_WIDTH, math.min(#names * 22 + 8, 300))
+    list:ClearAllPoints()
+    if up then
+      list:SetPoint("BOTTOMLEFT", anchor, "TOPLEFT", 0, 2)
+    else
+      list:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+    end
+    scroll:SetVerticalScroll(0)
+    list:Show()
+  end
+  return list
+end
+
+-- The position of the theme in use within the theme list.
+local function themeIndex()
+  for i, name in ipairs(GN.THEME_NAMES) do
+    if name == GN.db.theme then return i end
+  end
+  return 1
+end
+
+-- Shows a silent sample alert in the current theme.
+local function preview()
+  GN.Notify("whisper", "Theme preview", GN.db.theme, true, true)
+end
+
+-- Switches to the theme at index, wrapping at both ends.
+local function setTheme(index)
+  GN.db.theme = GN.THEME_NAMES[(index - 1) % #GN.THEME_NAMES + 1]
+  refreshAll()
+  preview()
+end
+
+-- The theme row and the two addon-wide switches along the top.
+local function buildTop(view, f)
+  label(f, "Grand Notifier", 16, -14, "GameFontNormalHuge")
+  local command = label(f, "/gnot opens these settings in a window", 16, -44, "GameFontHighlightSmall")
+  command:SetWidth(210)
+
+  label(f, "Theme", 236, -17, "GameFontNormal")
+  local drop, value = dropdown(f, 316, -12, 124)
+  view.theme = value
+  drop:SetScript("OnClick", GN.Guard("theme list", function()
+    view.list.open(drop, GN.THEME_NAMES, themeIndex(), setTheme)
+  end))
+  tip(drop, "Theme", "Colors and font of the alerts. Match compass follows Grand Compass HUD.")
+  tip(button(f, "<", 290, -12, 24, function() setTheme(themeIndex() - 1) end), "Previous Theme",
+    "Applies the theme before this one in the list.")
+  tip(button(f, ">", 444, -12, 24, function() setTheme(themeIndex() + 1) end), "Next Theme",
+    "Applies the next theme in the list.")
+  tip(button(f, "Preview", 472, -12, 72, preview), "Preview", "Shows a sample alert without its sound.")
+
+  view.master = check(f, "Notifications Enabled", 236, -46, function(state) GN.db.enabled = state end)
+  view.minimap = check(f, "Show Notifier Icon", 430, -46, function(state) GN.SetIconShown(state) end)
+end
+
+-- One notification: its on switch, its name (click to edit it below) and Test.
+local function buildRow(view, f, def, x, y)
+  local row = { def = def }
+  row.on = check(f, nil, x, y, function(state)
+    GN.Config(def.key).on = state
+    view.selected = def
+  end)
+  local name = CreateFrame("Button", nil, f)
+  name:SetSize(220, 22)
+  name:SetPoint("TOPLEFT", x + 28, y)
+  name:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+  row.chosen = name:CreateTexture(nil, "BACKGROUND")
+  row.chosen:SetAllPoints()
+  row.chosen:SetColorTexture(1, 0.82, 0, 0.15)
+  row.text = label(name, def.title, 4, -5)
+  name:SetScript("OnClick", GN.Guard("select", function()
+    view.selected = def
+    view.list:Hide()
+    refreshAll()
+  end))
+  tooltip(name, function() return def.title end,
+    function() return def.help .. " Click to set its sound and alert types below." end)
+  local test = button(f, "Test", x + 254, y, 46, function() def.test() end)
+  test:SetHeight(22)
+  view.rows[#view.rows + 1] = row
+end
+
+-- The categories in two columns, each a heading followed by its notifications.
+local function buildColumns(view, f)
+  local y = { -76, -76 }
+  for i, category in ipairs(GN.CATEGORIES) do
+    local column = i <= 3 and 1 or 2
+    local x = COLUMN_X[column]
+    header(f, category.name, x, y[column], 300)
+    y[column] = y[column] - 32
+    for _, def in ipairs(GN.defs) do
+      if def.category == category.key then
+        buildRow(view, f, def, x, y[column])
+        y[column] = y[column] - ROW
+      end
+    end
+    y[column] = y[column] - 6
+  end
+end
+
+-- The settings of the selected notification.
+local function buildDetail(view, f)
+  view.title = header(f, "", 16, -456, 628)
+  view.help = label(f, "", 16, -486, "GameFontHighlightSmall")
+  view.help:SetWidth(628)
+  view.help:SetWordWrap(true)
+  -- Writes one setting of the selected notification.
+  local function write(key)
+    return function(state) GN.Config(view.selected.key)[key] = state end
+  end
+  view.screen = check(f, "Screen Alert", 16, -522, write("screen"))
+  view.chat = check(f, "Chat Line", 140, -522, write("chat"))
+  view.flash = check(f, "Taskbar Flash", 250, -522, write("flash"))
+  label(f, "Sound", 388, -527, "GameFontNormal")
+  local drop, value = dropdown(f, 434, -522, 150)
+  view.sound = value
+  drop:SetScript("OnClick", GN.Guard("sound list", function()
+    local cfg = GN.Config(view.selected.key)
+    local names, selected = {}, 1
+    for i, sound in ipairs(GN.SOUNDS) do
+      names[i] = sound.name
+      if sound.key == cfg.sound then selected = i end
+    end
+    view.list.open(drop, names, selected, function(i)
+      cfg.sound = GN.SOUNDS[i].key
+      GN.Sound(cfg.sound)
+      refreshAll()
+    end, true, true)
+  end))
+  button(f, "Test", 594, -522, 50, function() view.selected.test() end)
+end
+
+-- Switches every notification on or off.
+local function setAll(state)
+  for _, def in ipairs(GN.defs) do GN.Config(def.key).on = state end
+  refreshAll()
+end
+
+-- The bar along the bottom.
+local function buildBottom(view, f)
+  rule(f, 16, -556, 628)
+  view.move = button(f, "Move Alerts", 16, -568, 120, function()
+    GN.SetUnlocked(not GN.Unlocked())
+    refreshAll()
+  end)
+  tip(view.move, "Move Alerts", "Shows the three alert areas so you can drag them. Click again to lock them.")
+  button(f, "All On", 142, -568, 90, function() setAll(true) end)
+  button(f, "All Off", 238, -568, 90, function() setAll(false) end)
+  tip(button(f, "Recent", 334, -568, 90, function() GN.ToggleTray() end), "Recent",
+    "Lists your recent notifications.")
+  view.errors = CreateFrame("Frame", nil, f)
+  view.errors:SetSize(150, 20)
+  view.errors:SetPoint("TOPLEFT", 494, -570)
+  view.errors:EnableMouse(true)
+  local errorText = view.errors:CreateFontString(nil, "OVERLAY", "GameFontRedSmall")
+  errorText:SetPoint("RIGHT")
+  errorText:SetText("Internal errors (hover)")
+  tooltip(view.errors, function() return "Errors" end, function() return table.concat(GN.errors, "\n") end)
+end
+
+-- Redraws one copy from the saved settings.
+local function refresh(view)
+  for _, row in ipairs(view.rows) do
+    local on = GN.Config(row.def.key).on
+    row.on:SetChecked(on)
+    local shade = on and 1 or 0.45
+    row.text:SetTextColor(shade, shade, shade)
+    row.chosen:SetShown(row.def == view.selected)
+  end
+  local def = view.selected
+  local cfg = GN.Config(def.key)
+  view.title:SetText(def.title)
+  view.help:SetText(def.key == "interrupt" and (def.help .. " Found: " .. GN.KnownControls() .. ".") or def.help)
+  view.screen:SetChecked(cfg.screen)
+  view.chat:SetChecked(cfg.chat)
+  view.flash:SetChecked(cfg.flash)
+  view.sound:SetText(GN.SoundName(cfg.sound))
+  view.master:SetChecked(GN.db.enabled)
+  view.minimap:SetChecked(GN.db.minimap)
+  view.theme:SetText(GN.db.theme)
+  view.move:SetText(GN.Unlocked() and "Lock Alerts" or "Move Alerts")
+  view.errors:SetShown(#GN.errors > 0)
+end
+
+function refreshAll()
+  for _, view in ipairs(views) do refresh(view) end
+end
+
+-- Fills f, a WIDTH by HEIGHT frame, with the controls. Returns the view.
+local function buildBody(f)
+  local view = { rows = {}, selected = GN.byKey.interrupt }
+  view.list = buildList(f)
+  buildTop(view, f)
+  buildColumns(view, f)
+  buildDetail(view, f)
+  buildBottom(view, f)
+  views[#views + 1] = view
+  return view
+end
+
+-- Creates the window on first use.
+local function build()
+  local f = CreateFrame("Frame", "GrandNotifierWindow", UIParent)
+  window = f
+  f:SetSize(WIDTH, HEIGHT)
+  f:SetPoint("CENTER")
+  f:SetFrameStrata("DIALOG")
+  f:SetToplevel(true)
+  f:SetMovable(true)
+  f:SetClampedToScreen(true)
+  f:EnableMouse(true)
+  f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", f.StartMoving)
+  f:SetScript("OnDragStop", f.StopMovingOrSizing)
+  panel(f, 0.06, 0.97)
+  tinsert(UISpecialFrames, "GrandNotifierWindow") -- Esc closes it, as in the compass
+  local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+  close:SetPoint("TOPRIGHT", -2, -4)
+  f:Hide()
+  local view = buildBody(f)
+  f:SetScript("OnShow", GN.Guard("window", function() refresh(view) end))
+  f:SetScript("OnHide", function() view.list:Hide() end)
+end
+
+-- Opens or closes the settings window.
+function GrandNotifier_Toggle()
+  if not GN.db then return end
+  if not window then build() end
+  window:SetShown(not window:IsShown())
+end
+
+-- Adds the page under Options > AddOns. Its controls are built the first time it is opened.
+local function registerPage()
+  if not (Settings and Settings.RegisterCanvasLayoutCategory) then return end
+  local page = CreateFrame("Frame")
+  page:Hide()
+  local view
+  page:SetScript("OnShow", GN.Guard("options page", function()
+    if not view then
+      local body = CreateFrame("Frame", nil, page)
+      body:SetSize(WIDTH, HEIGHT)
+      body:SetPoint("TOPLEFT")
+      view = buildBody(body)
+    end
+    refresh(view)
+  end))
+  page:SetScript("OnHide", function() if view then view.list:Hide() end end)
+  Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(page, "Grand Notifier"))
+end
+
+GN.On("PLAYER_LOGIN", registerPage)
+
+SLASH_GRANDNOTIFIER1 = "/gnot"
+SlashCmdList.GRANDNOTIFIER = GN.Guard("command", GrandNotifier_Toggle)

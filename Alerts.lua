@@ -1,0 +1,285 @@
+local _, GN = ...
+
+-- Sounds, the on-screen alert stack, movable anchors and GN.Notify.
+
+-- kit is the client's SOUNDKIT name; id is used when the client has no such name.
+GN.SOUNDS = {
+  { key = "none", name = "Silent" },
+  { key = "tell", name = "Whisper", kit = "TELL_MESSAGE", id = 3081 },
+  { key = "raid", name = "Raid warning", kit = "RAID_WARNING", id = 8959 },
+  { key = "alarm", name = "Alarm clock", kit = "ALARM_CLOCK_WARNING_3", id = 12889 },
+  { key = "ready", name = "Ready check", kit = "READY_CHECK", id = 8960 },
+  { key = "coin", name = "Coins", kit = "LOOT_WINDOW_COIN_SOUND", id = 120 },
+  { key = "auction", name = "Auction", kit = "AUCTION_WINDOW_OPEN", id = 5274 },
+  { key = "ping", name = "Map ping", kit = "MAP_PING", id = 3175 },
+  { key = "invite", name = "Invite", kit = "IG_PLAYER_INVITE", id = 880 },
+  { key = "alarm1", name = "Alarm clock soft", kit = "ALARM_CLOCK_WARNING_1", id = 18871 },
+  { key = "alarm2", name = "Alarm clock mid", kit = "ALARM_CLOCK_WARNING_2", id = 12867 },
+  { key = "queue", name = "Queue ready", kit = "PVP_THROUGH_QUEUE", id = 8459 },
+  { key = "enter", name = "Queue joined", kit = "PVP_ENTER_QUEUE", id = 8458 },
+  { key = "boss", name = "Boss whisper", kit = "UI_RAID_BOSS_WHISPER_WARNING", id = 37666 },
+  { key = "bnet", name = "Battle.net toast", kit = "UI_BNET_TOAST", id = 18019 },
+  { key = "epic", name = "Epic loot", kit = "UI_EPICLOOT_TOAST", id = 31578 },
+  { key = "level", name = "Level up", id = 888 },
+  { key = "quest", name = "Quest complete", kit = "IG_QUEST_LIST_COMPLETE", id = 878 },
+  { key = "log", name = "Quest log", kit = "IG_QUEST_LOG_OPEN", id = 844 },
+  { key = "page", name = "Page turn", kit = "IG_ABILITY_PAGE_TURN", id = 836 },
+  { key = "bag", name = "Backpack", kit = "IG_BACKPACK_OPEN", id = 862 },
+  { key = "money", name = "Money window", kit = "MONEY_FRAME_OPEN", id = 891 },
+  { key = "reel", name = "Fishing reel", kit = "FISHING_REEL_IN", id = 3407 },
+  { key = "tutorial", name = "Tutorial", kit = "TUTORIAL_POPUP", id = 7355 },
+}
+
+local soundByKey = {}
+for _, s in ipairs(GN.SOUNDS) do soundByKey[s.key] = s end
+
+-- The display name of a sound key.
+function GN.SoundName(key)
+  return (soundByKey[key] or soundByKey.none).name
+end
+
+-- Plays a sound key on the Master channel, so it is heard with effects turned down. Returns nothing.
+function GN.Sound(key)
+  local s = soundByKey[key]
+  if not s or not s.id then return end
+  GN.Call(PlaySound, SOUNDKIT and s.kit and SOUNDKIT[s.kit] or s.id, "Master")
+end
+
+-- Sound, chat line and taskbar flash for a notification. Returns nothing.
+function GN.Effects(key)
+  local def, cfg = GN.byKey[key], GN.Config(key)
+  if not (def and cfg) then return end
+  GN.Sound(cfg.sound)
+  if cfg.chat then print("|cffffd100Grand Notifier:|r " .. def.title) end
+  if cfg.flash then GN.Call(FlashClientIcon) end
+end
+
+local DEFAULT_POS = { toast = { "TOP", 0, -160 }, prompt = { "CENTER", 0, 140 }, aimed = { "CENTER", 0, 210 } }
+local anchors, unlocked = {}, false
+
+-- The movable frame other alerts hang from. Returns it, creating it on first use.
+function GN.Anchor(name, width, height, label)
+  if anchors[name] then return anchors[name] end
+  local a = CreateFrame("Frame", nil, UIParent)
+  a:SetSize(width, height)
+  a:SetFrameStrata("FULLSCREEN_DIALOG") -- above the Options window, so Test and dragging work from there
+  a:SetMovable(true)
+  a:SetClampedToScreen(true)
+  local p = GN.db.positions[name] or DEFAULT_POS[name]
+  a:SetPoint(p[1], UIParent, p[1], p[2], p[3])
+
+  local handle = CreateFrame("Frame", nil, a)
+  handle:SetAllPoints(a)
+  handle:SetFrameLevel(a:GetFrameLevel() + 10)
+  local bg = handle:CreateTexture(nil, "BACKGROUND")
+  bg:SetAllPoints(handle)
+  bg:SetColorTexture(0.1, 0.5, 0.9, 0.55)
+  local text = handle:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  text:SetPoint("CENTER")
+  text:SetText("Drag: " .. label)
+  handle:EnableMouse(true)
+  handle:RegisterForDrag("LeftButton")
+  handle:SetScript("OnDragStart", function() a:StartMoving() end)
+  handle:SetScript("OnDragStop", function()
+    a:StopMovingOrSizing()
+    local point, _, _, x, y = a:GetPoint(1)
+    GN.db.positions[name] = { point, x, y }
+  end)
+  handle:SetShown(unlocked)
+  a.handle = handle
+  anchors[name] = a
+  return a
+end
+
+-- Shows or hides the drag handles. Returns the new state.
+function GN.SetUnlocked(flag)
+  unlocked = flag and true or false
+  GN.Anchor("toast", 360, 72, "alerts")
+  GN.Anchor("prompt", 260, 58, "kick / stun prompt")
+  GN.Anchor("aimed", 300, 40, "cast on you")
+  for _, a in pairs(anchors) do a.handle:SetShown(unlocked) end
+  return unlocked
+end
+
+-- True while the drag handles are showing.
+function GN.Unlocked()
+  return unlocked
+end
+
+local MAX_TOASTS = 4
+local toasts = {}
+
+local PITCH, CLEAR = 92, 12 -- space for each alert with the hairlines that run past it; gap kept from a window
+
+-- The game's windows that ask you something, which the alerts must not cover: the group invite and other
+-- pop-ups, the ready check, the queue pop-ups.
+local QUESTIONS = { "StaticPopup1", "StaticPopup2", "StaticPopup3", "StaticPopup4", "ReadyCheckFrame",
+  "PVPReadyDialog", "LFGDungeonReadyDialog", "LFGDungeonReadyPopup" }
+
+-- A number the game gave that can be used in arithmetic.
+local function number(v)
+  return type(v) == "number" and not GN.Secret(v) and v == v and v
+end
+
+-- The shown question windows as { left, bottom, right, top } in screen units. Read only.
+local function questions()
+  local found, base = {}, UIParent:GetEffectiveScale()
+  for _, name in ipairs(QUESTIONS) do
+    local f = _G[name]
+    if type(f) == "table" and GN.Yes(GN.Call(f.IsShown, f)) then
+      local l, b, w, h = GN.Call(f.GetRect, f)
+      local s = GN.Call(f.GetEffectiveScale, f)
+      if number(l) and number(b) and number(w) and number(h) and number(s) and base > 0 then
+        local k = s / base
+        found[#found + 1] = { l * k, b * k, (l + w) * k, (b + h) * k }
+      end
+    end
+  end
+  return found
+end
+
+-- How far to move a stack of count alerts up or down so it clears every question window: 0 when it
+-- already does. It goes below a window, or above it when there is no room below.
+local function dodge(anchor, count)
+  local left, top = anchor:GetLeft(), anchor:GetTop()
+  if not (number(left) and number(top)) or count == 0 then return 0 end
+  local width, height, dy = 360, count * PITCH - 20, 0
+  local windows = questions()
+  for _ = 0, #windows do
+    local moved = false
+    for _, r in ipairs(windows) do
+      local bottom = top + dy - height
+      if left < r[3] + CLEAR and left + width > r[1] - CLEAR and top + dy > r[2] - CLEAR and bottom < r[4] + CLEAR then
+        dy = (r[2] - CLEAR - height >= 0) and (r[2] - CLEAR - top) or (r[4] + CLEAR + height - top)
+        moved = true
+      end
+    end
+    if not moved then break end
+  end
+  return dy
+end
+
+local shifted = 0 -- the offset the stack was last laid out with
+
+-- The visible alerts, oldest first.
+local function visibleToasts()
+  local visible = {}
+  for _, t in ipairs(toasts) do
+    if t:IsShown() then visible[#visible + 1] = t end
+  end
+  table.sort(visible, function(a, b) return a.order < b.order end)
+  return visible
+end
+
+-- Moves the visible alerts into a stack, oldest at the top, clear of any question window. Returns nothing.
+local function layout()
+  local visible = visibleToasts()
+  local anchor = GN.Anchor("toast", 360, 72, "alerts")
+  shifted = dodge(anchor, #visible)
+  for i, t in ipairs(visible) do
+    t:ClearAllPoints()
+    t:SetPoint("TOP", anchor, "TOP", 0, shifted - (i - 1) * PITCH)
+  end
+end
+
+-- A window can open or close while alerts are showing, so the stack is checked four times a second.
+local watcher, waited = CreateFrame("Frame"), 0
+watcher:SetScript("OnUpdate", GN.Guard("alert stack", function(_, elapsed)
+  waited = waited + elapsed
+  if waited < 0.25 then return end
+  waited = 0
+  local visible = visibleToasts()
+  if #visible > 0 and math.abs(dodge(GN.Anchor("toast", 360, 72, "alerts"), #visible) - shifted) > 1 then layout() end
+end))
+
+-- One line of alert text with a fixed width, so hidden text never needs to be measured.
+local function line(parent, role, size, y)
+  local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  GN.Text(fs, role, size)
+  fs:SetPoint("TOPLEFT", parent, "TOPLEFT", 70, y)
+  fs:SetWidth(280)
+  fs:SetJustifyH("LEFT")
+  fs:SetWordWrap(false)
+  return fs
+end
+
+-- A free alert frame, or the oldest one when all are in use.
+local function obtain()
+  local oldest
+  for _, t in ipairs(toasts) do
+    if not t:IsShown() then return t end
+    if not oldest or t.order < oldest.order then oldest = t end
+  end
+  if #toasts >= MAX_TOASTS then return oldest end
+
+  local t = CreateFrame("Frame", nil, UIParent)
+  t:SetSize(360, 72)
+  t:SetFrameStrata("FULLSCREEN_DIALOG")
+  GN.Plate(t, 18, 8, true)
+  t.frame = t:CreateTexture(nil, "BORDER") -- the category colour around the icon
+  t.frame:SetPoint("TOPLEFT", 10, -10)
+  t.frame:SetSize(52, 52)
+  t.icon = t:CreateTexture(nil, "ARTWORK")
+  t.icon:SetPoint("CENTER", t.frame)
+  t.icon:SetSize(48, 48)
+  t.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  t.title = line(t, "accent", 11, -11)
+  t.who = line(t, "text", 16, -28)
+  t.text = line(t, "text", 12, -50)
+  t:EnableMouse(true)
+  t:SetScript("OnMouseUp", function(self) self:Hide() layout() end)
+  t:SetScript("OnUpdate", function(self, elapsed)
+    self.left = self.left - elapsed
+    if self.left <= 0 then
+      self:Hide()
+      layout()
+    elseif self.left < 1 then
+      self:SetAlpha(self.left)
+    end
+  end)
+  t:Hide()
+  toasts[#toasts + 1] = t
+  return t
+end
+
+local order = 0
+
+-- Raises the notification key. who and text are optional and may be hidden values: they are only handed
+-- to text widgets. force shows it even when switched off (the Test button). quiet shows the alert alone,
+-- with no sound, chat line or flash (the theme preview). icon replaces the category's icon. group is a
+-- string: alerts with the same group are one, which counts up and moves to the newest place. Returns true
+-- when raised.
+function GN.Notify(key, who, text, force, quiet, icon, group)
+  local def, cfg = GN.byKey[key], GN.Config(key)
+  if not (def and cfg) or not (force or GN.Enabled(key)) then return false end
+  local category
+  for _, c in ipairs(GN.CATEGORIES) do
+    if c.key == def.category then category = c end
+  end
+  if not quiet and GN.Record then GN.Record(key, who, text, icon or category.icon, group) end
+  if cfg.screen or quiet then
+    GN.ApplyTheme() -- picks up changes made in the compass since the last alert
+    local t
+    for _, other in ipairs(toasts) do
+      if group and other:IsShown() and other.group == group then t = other end
+    end
+    local again = t ~= nil
+    t = t or obtain()
+    t.group = group
+    t.count = again and (t.count or 1) + 1 or 1
+    t.frame:SetColorTexture(category.color[1], category.color[2], category.color[3], 1)
+    t.icon:SetTexture(icon or category.icon)
+    t.title:SetText(t.count > 1 and (def.title .. " (" .. t.count .. ")") or def.title)
+    t.who:SetText("")
+    t.text:SetText("")
+    if GN.Secret(who) or who ~= nil then t.who:SetText(who) end
+    if GN.Secret(text) or text ~= nil then t.text:SetText(text) end
+    order = order + 1
+    t.order, t.left = order, GN.db.duration
+    t:SetAlpha(1)
+    t:Show()
+    layout()
+  end
+  if not quiet then GN.Effects(key) end
+  return true
+end

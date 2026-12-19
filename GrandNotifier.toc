@@ -1,0 +1,18 @@
+## Interface: 16001
+## Title: Grand Notifier
+## Notes: Alerts for whispers, auctions, PvP, being targeted, and casts you can interrupt or stun.
+## Author: skullfurious
+## Version: 0.1.0
+## SavedVariables: GrandNotifierDB
+## OptionalDeps: GrandCompassHUD
+## IconTexture: Interface\Icons\INV_Misc_Bell_01
+## AddonCompartmentFunc: GrandNotifier_Click
+
+Core.lua
+Themes.lua
+Alerts.lua
+Events.lua
+Targeting.lua
+Interrupt.lua
+Tray.lua
+Options.lua
