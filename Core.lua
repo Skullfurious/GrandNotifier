@@ -110,7 +110,7 @@ GN.On("ADDON_LOADED", function(name)
   db.alerts = fill(db.alerts, {})
   db.positions = fill(db.positions, {})
   db.posts = fill(db.posts, {}) -- item name -> what you last posted it for
-  db.due = fill(db.due, {})     -- sales whose money has not been announced yet
+  db.due = nil                  -- an earlier queue of timed sale notices
   db.sent = fill(db.sent, {})   -- letters your characters sent, until the receiver is told
   db.history = fill(db.history, {}) -- Name-Realm -> what was raised, for the tray
   for _, def in ipairs(GN.defs) do

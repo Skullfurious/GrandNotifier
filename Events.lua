@@ -24,11 +24,11 @@ define("whisper", "social", "Whisper", "A character or Battle.net whisper.",
   "tell", true, "Somebody", "Are you still selling that?")
 define("mention", "social", "Your name was mentioned", "Your character's first name in say, guild, group or channel chat. Not readable inside instances.",
   "ping", true, "Somebody", "Has anyone seen them?")
-define("mail", "social", "New mail", "Says what arrived when it is known (sales, mail from your own characters), else who sent it.",
-  "invite", true, "Linen Cloth", "Listed for 2s, now in your mail")
+define("mail", "social", "New mail", "Says what arrived for letters from your own characters, else who sent it.",
+  "invite", true, "Linen Cloth", "From a friend")
 
 define("auctionSold", "auction", "Auction sold", "A buyer took one of your auctions.",
-  "coin", true, "Linen Cloth", "About 1s 90c, mailed within an hour")
+  "coin", true, "Linen Cloth", "About 1s 90c after the cut")
 define("auctionWon", "auction", "Auction won", "You won an auction.",
   "auction", true, "Linen Cloth", "Waiting in your mailbox")
 define("auctionOutbid", "auction", "Outbid", "Someone bid more than you.",
@@ -167,9 +167,6 @@ if hooksecurefunc and C_AuctionHouse then
   end
 end
 
--- Seconds the auction house holds sale money before it is mailed. Unsold and won items come at once.
-local SALE_DELAY = 3600
-
 local lastAuctionMail = 0 -- when an alert last told you about auction mail
 local AUCTION_MAIL_SPAN = 60 -- seconds after such an alert during which auction house mail is not announced again
 
@@ -200,7 +197,7 @@ end
 local function describe(key, name)
   local listed, paid = prices(name)
   if key == "auctionSold" then
-    return paid and ("About " .. paid .. ", mailed within an hour") or "The money is mailed within an hour"
+    return paid and ("About " .. paid .. " after the cut") or "The money comes by mail"
   elseif key == "auctionExpired" then
     return listed and ("No sale at " .. listed .. ". Back in your mail") or "No sale. Returned to your mailbox"
   elseif key == "auctionWon" then
@@ -209,18 +206,26 @@ local function describe(key, name)
   return "Your bid is back in your mailbox"
 end
 
+-- True once you have been told something is in the mailbox, until you open it.
+local waiting = false
+
+-- A mail or auction result: the full alert for the first one, the quiet form while mail is waiting.
+local function raise(key, who, text, icon, group)
+  if waiting then return GN.Repeat(key, who, text, group, icon) end
+  if GN.Notify(key, who, text, false, false, icon, group) then waiting = true end
+end
+
 -- The same result can arrive as a system message and as an auction notice: report it once.
 local function auction(entry, item, count)
   local now = GetTime()
   local name = item:match("|h%[(.-)%]|h") or item -- one source may send a link, the other a name
   if entry.item == name and entry.at and now - entry.at < 2 then return end
   entry.item, entry.at = name, now
-  if entry.key == "auctionSold" then
-    table.insert(GN.db.due, { name = name, listed = prices(name), at = time() + SALE_DELAY, who = GN.Me() })
-  else
-    lastAuctionMail = now
-  end
-  GN.Notify(entry.key, count and (item .. " x" .. count) or item, describe(entry.key, name), false, false, itemIcon(name))
+  lastAuctionMail = now
+  local who, line, icon = count and (item .. " x" .. count) or item, describe(entry.key, name), itemIcon(name)
+  -- An outbid is worth acting on at once, so it always gets the full alert.
+  if entry.key == "auctionOutbid" then return GN.Notify(entry.key, who, line, false, false, icon) end
+  raise(entry.key, who, line, icon)
 end
 
 GN.On("CHAT_MSG_SYSTEM", function(msg)
@@ -243,8 +248,8 @@ GN.On("AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", function(notice, text)
 end)
 
 -- Mail ---------------------------------------------------------------------
--- The client does not say what a new letter holds until the mailbox is opened, only who sent it. What
--- can be known beforehand is tracked here: sale money, and letters your own characters sent each other.
+-- The client does not say what a new letter holds until the mailbox is opened, only who sent it. The
+-- one thing known beforehand is tracked here: letters your own characters sent each other.
 
 -- Said when nothing is known about a letter.
 local QUIPS = {
@@ -258,6 +263,18 @@ local QUIPS = {
   "All your mail are belong to us.",
   "The postman always rings twice.",
   "Neither snow nor rain...",
+  "Who could it be now?",
+  "We just got a letter",
+  "What are ya selling?",
+  "Good news, everyone!",
+  "Hello, Newman.",
+  "What's in the box?!",
+  "It's a trap!",
+  "Still waiting on that Hogwarts letter?",
+  "Shut up and take my money!",
+  "It's dangerous to go alone! Take this.",
+  "Wilson! We got a package!",
+  "My precious.",
 }
 
 local function quip()
@@ -341,64 +358,21 @@ local function announceSent()
     end
   end
   for _, letter in ipairs(mine) do
-    GN.Notify("mail", "From " .. letter.from, contents(letter), false, false, letter.icon)
+    raise("mail", "From " .. letter.from, contents(letter), letter.icon)
   end
   if #mine > 0 then lastSpecific = GetTime() end
   return #mine > 0
 end
-
--- True when a queued sale belongs to this character.
-local function mySale(sale)
-  return sale.who == nil or sale.who == GN.Me()
-end
-
--- Announces every sale whose money is due within early seconds. Returns true when there was one.
-local function deliver(early)
-  local any = false
-  for i = #GN.db.due, 1, -1 do
-    local sale = GN.db.due[i]
-    if type(sale) ~= "table" or type(sale.name) ~= "string" or type(sale.at) ~= "number" then
-      table.remove(GN.db.due, i)
-    elseif mySale(sale) and time() >= sale.at - early then
-      table.remove(GN.db.due, i)
-      local line = sale.listed and ("Listed for " .. sale.listed .. ", now in your mail")
-        or "Sold. The money is now in your mail"
-      GN.Notify("mail", sale.name, line, false, false, itemIcon(sale.name))
-      lastSpecific, any = GetTime(), true
-    end
-  end
-  return any
-end
-
--- Seconds within which auction house mail counts as the money of a sale that was just announced.
-local JUST_SOLD = 90
 
 -- True when a sender name is an auction house.
 local function isAuctionHouse(name)
   return type(name) == "string" and name:find("Auction House", 1, true) ~= nil
 end
 
--- Clears this character's sales announced within JUST_SOLD seconds, because their money has already
--- arrived and the hour-later notice would repeat it. Returns true when there was one.
-local function settleJustSold()
-  local any = false
-  for i = #GN.db.due, 1, -1 do
-    local sale = GN.db.due[i]
-    if type(sale) == "table" and type(sale.at) == "number" and mySale(sale)
-      and time() - (sale.at - SALE_DELAY) <= JUST_SOLD then
-      table.remove(GN.db.due, i)
-      any = true
-    end
-  end
-  return any
-end
-
 local hadMail, lastSenders = false, ""
 local quietUntil, atMailbox = 0, false
 
--- Seconds during which more auction house mail is counted on the first alert instead of raising another.
-local REPEAT_SPAN = 90
-local ahGroup, ahAt = nil, 0
+local ahGroup -- the tray entry that unnamed auction house mail is counted on
 
 -- Reads who has sent unread mail and raises "mail" when something new is there. reminder is true when
 -- the client is only repeating itself: after a loading screen or closing the mailbox.
@@ -417,23 +391,21 @@ local function checkMail(reminder)
   local new = not hadMail or not reminder or senders ~= lastSenders
   hadMail, lastSenders = true, senders
   local sent = announceSent()
-  local sold = deliver(120) -- a sale that is nearly due is what just arrived
+  local told = false -- an auction alert already covered this letter
   for _, name in ipairs(names) do
     if isAuctionHouse(name) then
-      if settleJustSold() then sold = true end -- the sale alert already said it
-      if GetTime() - lastAuctionMail < AUCTION_MAIL_SPAN then sold = true end -- so did a won, expired or outbid alert
+      if GetTime() - lastAuctionMail < AUCTION_MAIL_SPAN then told = true end
     end
   end
-  if sent or sold or GetTime() - lastSpecific < 5 or not new then return end
+  if sent or told or GetTime() - lastSpecific < 5 or not new then return end
   local ahOnly = #names > 0
   for _, name in ipairs(names) do
     if not isAuctionHouse(name) then ahOnly = false end
   end
   local who, line = quip(), senders ~= "" and ("From " .. senders) or "Open a mailbox to see what it is"
-  if not ahOnly then return GN.Notify("mail", who, line) end
-  if ahGroup and GetTime() - ahAt < REPEAT_SPAN then return GN.Repeat("mail", who, line, ahGroup) end
-  local group = "ahmail:" .. time()
-  if GN.Notify("mail", who, line, false, false, nil, group) then ahGroup, ahAt = group, GetTime() end
+  if not ahOnly then return raise("mail", who, line) end
+  ahGroup = ahGroup or ("ahmail:" .. time())
+  raise("mail", who, line, nil, ahGroup)
 end
 
 GN.On("UPDATE_PENDING_MAIL", function()
@@ -448,11 +420,7 @@ end)
 
 -- Opening the mailbox shows you everything, so what was waiting to be announced is dropped.
 GN.On("MAIL_SHOW", function()
-  atMailbox, ahGroup = true, nil
-  for i = #GN.db.due, 1, -1 do
-    local sale = GN.db.due[i]
-    if type(sale) ~= "table" or (mySale(sale) and time() >= (sale.at or 0)) then table.remove(GN.db.due, i) end
-  end
+  atMailbox, ahGroup, waiting = true, nil, false
   for i = #GN.db.sent, 1, -1 do
     local letter = GN.db.sent[i]
     if type(letter) ~= "table" or forMe(letter.name, letter.realm) then table.remove(GN.db.sent, i) end
@@ -465,7 +433,6 @@ end)
 
 GN.On("PLAYER_LOGIN", function()
   C_Timer.After(3, GN.Guard("sent mail", announceSent))
-  C_Timer.NewTicker(10, GN.Guard("sale mail", function() deliver(0) end))
 end)
 
 -- The Test button shows one of the lines used when nothing is known.

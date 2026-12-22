@@ -287,12 +287,19 @@ end
 
 local order = 0
 
--- Counts another of group in the tray only: no alert, sound or chat line.
-function GN.Repeat(key, who, text, group)
-  local def = GN.byKey[key]
-  if not (def and GN.Record and GN.Enabled(key)) then return end
+local softAt = -10 -- when a follow-up last made a sound
+
+-- A quieter notification for follow-ups: a tray entry and a soft sound, with no banner, chat line or
+-- flash. An alert set to Silent stays silent. group and icon are as in GN.Notify.
+function GN.Repeat(key, who, text, group, icon)
+  local def, cfg = GN.byKey[key], GN.Config(key)
+  if not (def and cfg and GN.Record and GN.Enabled(key)) then return end
   for _, c in ipairs(GN.CATEGORIES) do
-    if c.key == def.category then return GN.Record(key, who, text, c.icon, group) end
+    if c.key == def.category then GN.Record(key, who, text, icon or c.icon, group) end
+  end
+  if cfg.sound ~= "none" and GetTime() - softAt >= 5 then
+    softAt = GetTime()
+    GN.Sound("page")
   end
 end
 

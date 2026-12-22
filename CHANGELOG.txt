@@ -1,7 +1,9 @@
 Grand Notifier changelog
 
 Unreleased
-- Repeat auction house mail within 90 seconds is counted on one tray entry, with one alert.
+- Removed the timed "now in your mail" notice after a sale. It could name sales that were not in the new mail.
+- Until you open the mailbox, further mail and auction results are quieter: a tray entry and a soft sound.
+- More lines for new mail.
 - Text is redrawn when the UI scale or display size changes.
 - Themed text uses a drop shadow in place of an outline.
 - New "Cast aimed at you" banner with spell icon and caster name; size, icon and name are settings.

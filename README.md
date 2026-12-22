@@ -11,7 +11,7 @@ Grand Notifier keeps you on top of combat interrupts, incoming casts, whispers, 
 - **Movable Bell & Swipeable History Tray** — Left-click the bell to inspect the last 50 notifications grouped by day (with an unread counter); swipe or flick any card left/right past 150 px to dismiss it, with one-click **Undo** and **Clear all**. Drag the bell anywhere on screen, or drop it back onto the minimap to reattach.
 - **Smart Whisper Grouping & Dialog Avoidance** — Repeated whispers from the same player collapse into a single live card showing the latest message and count. On-screen banners automatically shift clear of group invite, ready check, and queue popups.
 - **Per-Alert Customization** — Every alert has its own enable toggle, **Test** button, screen banner, chat output, taskbar flash, and sound picker (with instant preview on selection).
-- **Auction & Alt-Mail Awareness** — Remembers posted auction prices, alerts both when an auction sells and again an hour later when gold arrives, and tracks letters sent between your own characters on the same account so the recipient sees sender and contents at login.
+- **Auction & Alt-Mail Awareness** — Remembers posted auction prices, alerts when an auction sells, and tracks letters sent between your own characters on the same account so the recipient sees sender and contents at login.
 - **Grand Compass HUD Theme Sync** — Defaults to **Match compass**, automatically inheriting **Grand Compass HUD**'s active hairline border color, palette, and font (while keeping the critical *Cast aimed at you* banner unmistakably red).
 
 ---
