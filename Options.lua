@@ -391,6 +391,8 @@ local function buildRow(view, f, def, y)
   row.chosen:SetAllPoints()
   row.chosen:SetColorTexture(1, 0.82, 0, 0.15)
   row.text = label(name, def.title, 4, -5)
+  row.text:SetWidth(right - 386)
+  row.text:SetWordWrap(false)
   name:SetScript("OnClick", GN.Guard("select", function()
     view.selected = def
     view.list:Hide()
@@ -462,6 +464,7 @@ local function buildDetail(view, f, extra)
     end, false, true)
   end))
   tip(where, "Where It Shows", "The zone this alert pops up in. Every alert uses zone 1 unless you change it here. Use Move Alerts to place the zones.")
+  view.trayNote = label(f, "Goes to the tray, nothing pops up.", 16, y - 5, "GameFontDisable")
   view.stay = check(f, "Stay Until Clicked", 166, y, write("stay"))
   tip(view.stay, "Stay Until Clicked", "Keeps the alert on screen until you click it.")
   view.screen = check(f, "Screen Alert", 16, y, write("screen"))
@@ -602,7 +605,11 @@ local function refresh(view)
     local on = GN.Config(row.def.key).on
     row.on:SetChecked(on)
     row.chat:SetChecked(GN.Config(row.def.key).chat)
-    if row.tray then row.tray:SetChecked(GN.Config(row.def.key).tray) end
+    if row.tray then
+      local only = GN.Config(row.def.key).tray
+      row.tray:SetChecked(only)
+      row.text:SetText(only and (row.def.title .. "  |cff8c8c8ctray only|r") or row.def.title)
+    end
     row.sound:SetText(GN.SoundName(GN.Config(row.def.key).sound))
     local shade = on and 1 or 0.45
     row.text:SetTextColor(shade, shade, shade)
@@ -617,6 +624,7 @@ local function refresh(view)
   local pops = not def.own and not cfg.tray -- the zone and staying up mean nothing for the tray only
   view.where:SetShown(pops)
   view.stay:SetShown(pops)
+  view.trayNote:SetShown(not def.own and cfg.tray)
   view.stay:SetChecked(cfg.stay)
   for i, key in ipairs(PLACES) do
     if key == cfg.show then view.place:SetText(PLACE_NAMES[i]) end

@@ -289,16 +289,21 @@ local function create()
   return t
 end
 
--- An alert frame for area: a free one, or the oldest there once the area is full. Nil when it is full of
--- alerts that stay.
+-- An alert frame for area: a free one, or the oldest there once the area is full. Alerts that fade are
+-- replaced before those that stay. Nil when it is full of alerts waiting for an answer.
 local function obtain(area)
   local spare, oldest, count = nil, nil, 0
+  -- True when a should be replaced before b.
+  local function sooner(a, b)
+    if (a.stay == true) ~= (b.stay == true) then return not a.stay end
+    return a.order < b.order
+  end
   for _, t in ipairs(toasts) do
     if not t:IsShown() then
       spare = t
     elseif t.area == area then
       count = count + 1
-      if not (t.stay or t.asking) and (not oldest or t.order < oldest.order) then oldest = t end
+      if not t.asking and (not oldest or sooner(t, oldest)) then oldest = t end
     end
   end
   if count >= GN.db.maxAlerts then return oldest end
@@ -354,28 +359,25 @@ local order = 0
 
 local softAt = -10 -- when a follow-up last made a sound
 
--- A quieter notification for follow-ups: a tray entry and a soft sound, with no banner, chat line or
--- flash. An alert set to Silent stays silent. group and icon are as in GN.Notify.
-function GN.Repeat(key, who, text, group, icon)
-  local def, cfg = GN.byKey[key], GN.Config(key)
-  if not (def and cfg and GN.Record and GN.Enabled(key)) then return end
-  for _, c in ipairs(GN.CATEGORIES) do
-    if c.key == def.category then GN.Record(key, who, text, icon or c.icon, group) end
-  end
-  if cfg.sound ~= "none" and GetTime() - softAt >= 5 then
-    softAt = GetTime()
-    GN.Sound("page", cfg.volume)
-  end
+-- The quiet form for follow-ups: a soft sound at most every 5 seconds, with no chat line or flash. An alert
+-- set to Silent stays silent.
+local function softly(cfg)
+  if cfg.sound == "none" or GetTime() - softAt < 5 then return end
+  softAt = GetTime()
+  GN.Sound("page", cfg.volume)
 end
 
 -- Raises the notification key. who and text are optional and may be hidden values: they are only handed
 -- to text widgets. force shows it even when switched off (the Test button). quiet shows the alert alone,
 -- with no tray entry, sound, chat line or flash. icon replaces the category's icon. group is a
--- string: alerts with the same group are one, which counts up and moves to the newest place. Returns true
--- when raised.
-function GN.Notify(key, who, text, force, quiet, icon, group)
+-- string: alerts with the same group are one, which counts up and moves to the newest place. soft is for a
+-- follow-up, which only makes a soft sound. Returns true when raised.
+function GN.Notify(key, who, text, force, quiet, icon, group, soft)
   local def, cfg = GN.byKey[key], GN.Config(key)
   if not (def and cfg) or not (force or GN.Enabled(key)) then return false end
+  local function effects()
+    if soft then softly(cfg) else GN.Effects(key) end
+  end
   local category
   for _, c in ipairs(GN.CATEGORIES) do
     if c.key == def.category then category = c end
@@ -390,11 +392,11 @@ function GN.Notify(key, who, text, force, quiet, icon, group)
     end
     local again = t ~= nil
     t = t or obtain(area)
-    if not t then -- full of alerts that stay: the tray has this one
-      if not quiet then GN.Effects(key) end
+    if not t then -- full of alerts waiting for an answer: the tray has this one
+      if not quiet then effects() end
       return true
     end
-    t.group, t.area, t.stay = group, area, cfg.stay and not quiet
+    t.group, t.area, t.stay = group, area, cfg.stay and not (quiet or force) -- a test always fades
     t.ask, t.asking, t.sample = def.ask, false, force and def.ask ~= nil
     t.count = again and (t.count or 1) + 1 or 1
     t.frame:SetColorTexture(category.color[1], category.color[2], category.color[3], 1)
@@ -410,6 +412,6 @@ function GN.Notify(key, who, text, force, quiet, icon, group)
     t:Show()
     layout()
   end
-  if not quiet then GN.Effects(key) end
+  if not quiet then effects() end
   return true
 end

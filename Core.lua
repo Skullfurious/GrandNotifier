@@ -109,10 +109,12 @@ end
 GN.On("ADDON_LOADED", function(name)
   if name ~= ADDON then return end
   -- Settings saved before rev 2: 100% background was not solid then, so both sliders take their new defaults.
-  local old = type(GrandNotifierDB) == "table" and GrandNotifierDB.rev == nil
+  local rev = type(GrandNotifierDB) == "table" and (GrandNotifierDB.rev or 1) or 3
+  local old = rev < 2
   if old then GrandNotifierDB.alertOpacity, GrandNotifierDB.trayOpacity = nil, nil end
-  local db = fill(GrandNotifierDB, { rev = 2, enabled = true, theme = "Match compass", minimap = true, iconStyle = "bell", bellSize = 100, minimapAngle = 215, duration = 6, durability = 25, bagSlots = 2, maxAlerts = 3,
+  local db = fill(GrandNotifierDB, { enabled = true, theme = "Match compass", minimap = true, iconStyle = "bell", bellSize = 100, minimapAngle = 215, duration = 6, durability = 25, bagSlots = 2, maxAlerts = 3,
     alertOpacity = 75, trayOpacity = 90 })
+  db.rev = 3
   db.alerts = fill(db.alerts, {})
   db.positions = fill(db.positions, {})
   db.posts = fill(db.posts, {}) -- item name -> what you last posted it for
@@ -130,6 +132,9 @@ GN.On("ADDON_LOADED", function(name)
       if saved.show == "center" then saved.tray = false end
       saved.show = "center"
     end
+    -- Rev 3 changed whether these start in the tray only.
+    if rev < 3 and type(saved) == "table" and (def.key == "whisper" or def.key == "mail" or def.key == "auctionSold"
+      or def.key == "auctionWon") then saved.tray = def.tray or false end
     db.alerts[def.key] = fill(db.alerts[def.key], {
       on = def.on, screen = true, sound = def.sound, chat = def.chat, flash = def.flash,
       show = def.show or "center", tray = def.tray or false, stay = def.stay or false, volume = 100,

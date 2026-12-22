@@ -22,7 +22,7 @@ Whispers, sales, ready checks and incoming casts are easy to lose in a busy chat
 | Group | Ready check, group invite, guild invite, summon, resurrection, applicants to your group listing, answers to your applications, possible ninja loot |
 | Character | Gear below 25% durability, two or fewer free bag slots, marked away, about to be logged out, low breath, fatigue |
 
-Auction sales are announced when the item sells. While mail is already waiting, further mail and sales only make a soft sound and go to the tray. Letters sent between your own characters are noted for the one receiving them.
+Auction sales are announced when the item sells. While mail is already waiting, further mail and sales use a softer sound. Letters sent between your own characters are noted for the one receiving them.
 
 Invites, summons, resurrections, duels, ready checks and battlegrounds have accept and decline buttons on the alert. They are hidden in combat, when the game does not allow them.
 

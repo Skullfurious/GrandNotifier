@@ -1,9 +1,12 @@
 Grand Notifier changelog
 
 Unreleased
+- Fixed the away alerts getting stuck. They leave when you move, fight or are no longer away, a newer alert can take their place, and Test alerts always fade.
+- Auction sold and won pop up again. Whispers and new mail start in the tray only. This is applied once to saved settings.
+- While mail is waiting, further sales still pop up, with a soft sound.
 - Tray: the separate Undo button is gone. After Clear all, the same button says Undo and brings everything back.
 - Every alert pops up in one place again, which you can drag. A second zone can be used for the alerts you choose.
-- A "Tray Only" box on every row, beside Chat. Sales, won and expired auctions, repairs, full bags, declined applications and friends start with it on.
+- A "Tray Only" box on every row, beside Chat. Whispers, new mail, expired auctions, repairs, full bags, declined applications and friends start with it on.
 - The settings window is wider.
 - The bell can have its own color, or follow the theme as before.
 - Background sliders: 100% is now solid. The defaults are 75% for alerts and 90% for the tray, and saved values are reset once to match.

@@ -76,8 +76,8 @@ define("breath", "character", "Running out of breath", "Your breath bar is down 
 define("fatigue", "character", "Fatigue", "You swam into deep water and will die unless you turn back.",
   "alarm", true, "Turn back", "Deep water tires you out")
 
--- Routine results start in the tray only. The rest pop up.
-for _, key in ipairs({ "auctionSold", "auctionWon", "auctionExpired", "durability", "bags", "listingDeclined" }) do
+-- These start in the tray only. The rest pop up.
+for _, key in ipairs({ "whisper", "mail", "auctionExpired", "durability", "bags", "listingDeclined" }) do
   GN.byKey[key].tray = true
 end
 
@@ -273,10 +273,9 @@ end
 -- True once you have been told something is in the mailbox, until you open it.
 local waiting = false
 
--- A mail or auction result: the full alert for the first one, the quiet form while mail is waiting.
+-- A mail or auction result: the full alert for the first one, a softer sound while mail is waiting.
 local function raise(key, who, text, icon, group)
-  if waiting then return GN.Repeat(key, who, text, group, icon) end
-  if GN.Notify(key, who, text, false, false, icon, group) then waiting = true end
+  if GN.Notify(key, who, text, false, false, icon, group, waiting) then waiting = true end
 end
 
 -- The same result can arrive as a system message and as an auction notice: report it once.
@@ -682,34 +681,46 @@ end)
 
 -- The game marks you away after 5 idle minutes and logs you out after 30, so 25 are left once marked.
 local AWAY_LEFT, AWAY_WARN = 25 * 60, 60
-local away, kickTimer = false, nil
+local away, kickTimer, awayTicker = false, nil, nil
+
+-- Takes down the away alerts.
+local function clearAway()
+  GN.Dismiss("afk")
+  GN.Dismiss("afk:kick")
+end
 
 -- Announces that you will be logged out soon, unless that was said already.
 local function warnKick(line)
   if not away or away == "warned" then return end
   away = "warned"
+  GN.Dismiss("afk") -- one alert at a time
   GN.Notify("afkKick", line, "Move or use an ability to stay online", false, false, nil, "afk:kick")
 end
 
 -- Reads whether you are away. The first alert starts the countdown, and coming back clears both.
-local function checkAway()
+local checkAway
+function checkAway()
   local now = GN.Call(UnitIsAFK, "player")
   if GN.Secret(now) then return end
   if now and not away then
     away = true
     GN.Notify("afk", "Marked as away", "Logged out in about 25 minutes", false, false, nil, "afk")
     kickTimer = C_Timer.NewTimer(AWAY_LEFT - AWAY_WARN, GN.Guard("away", function() warnKick("About a minute left") end))
+    awayTicker = C_Timer.NewTicker(1, GN.Guard("away check", checkAway)) -- the event for coming back can be missed
   elseif not now and away then
     away = false
     if kickTimer then kickTimer:Cancel() end
-    GN.Dismiss("afk")
-    GN.Dismiss("afk:kick")
+    if awayTicker then awayTicker:Cancel() end
+    clearAway()
   end
 end
 
 GN.On("PLAYER_FLAGS_CHANGED", function(unit)
   if not GN.Secret(unit) and unit == "player" then checkAway() end
 end)
+-- Moving or fighting means you are back, even where the game hides whether you are away.
+GN.On("PLAYER_STARTED_MOVING", clearAway)
+GN.On("PLAYER_REGEN_DISABLED", clearAway)
 -- The 20 second logout countdown, in case it comes before the estimate.
 GN.On("PLAYER_CAMPING", function() warnKick("Logging out in 20 seconds") end)
 
