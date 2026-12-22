@@ -35,7 +35,7 @@ Invites, summons, resurrections, duels, ready checks and battlegrounds have acce
 
 ## Make it yours
 
-Each alert can be turned off, and each has its own sound, volume, chat line and taskbar flash, with a **Test** button. Show it in the center of the screen, in a smaller stack at the side, or only in the tray. **Move Alerts** lets you drag the alert areas where you want them, and sliders set how see-through the alerts and the tray are. If you use Grand Compass HUD, Grand Notifier can match its colors and font. It also works on its own.
+Each alert can be turned off, and each has its own sound, volume, chat line and taskbar flash, with a **Test** button. **Tray Only** keeps an alert off the screen and in the tray. The rest pop up in one spot, which you can place with **Move Alerts**, and a second zone is there if you want to split them. The bell can have its own color, and sliders set how see-through the alerts and the tray are. If you use Grand Compass HUD, Grand Notifier can match its colors and font. It also works on its own.
 
 Open the settings with a right-click on the bell, or through `Esc > Options > AddOns > Grand Notifier`.
 

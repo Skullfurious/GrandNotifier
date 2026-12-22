@@ -78,8 +78,8 @@ GN.CATEGORIES = {
 }
 
 -- Adds a notification to the catalogue. def holds key, category, title, help and the defaults
--- on, sound (a sound key), chat and flash. show is where its alert appears: "center", "side" or "tray" (the
--- tray only). stay keeps the alert up until it is clicked. own marks one that draws its own frame, which is
+-- on, sound (a sound key), chat and flash. show is the zone its alert appears in: "center" (zone 1) or
+-- "side" (zone 2). tray keeps it off the screen, in the tray only. stay keeps the alert up until it is clicked. own marks one that draws its own frame, which is
 -- switched by the screen setting. Returns nothing.
 function GN.Define(def)
   GN.defs[#GN.defs + 1] = def
@@ -122,11 +122,17 @@ GN.On("ADDON_LOADED", function(name)
   db.history = fill(db.history, {}) -- Name-Realm -> what was raised, for the tray
   for _, def in ipairs(GN.defs) do
     local saved = db.alerts[def.key]
-    -- Settings from before alerts had a place: one switched off on screen went to the tray only.
-    if type(saved) == "table" and saved.show == nil and saved.screen == false and not def.own then saved.show = "tray" end
+    -- Settings saved before rev 2 had other places. Everything returns to zone 1, and what was already off
+    -- the screen, or is routine, is kept in the tray.
+    if old and type(saved) == "table" and not def.own then
+      if saved.show == "tray" or saved.show == nil and saved.screen == false then saved.tray = true end
+      if saved.show == "side" then saved.tray = def.tray or false end
+      if saved.show == "center" then saved.tray = false end
+      saved.show = "center"
+    end
     db.alerts[def.key] = fill(db.alerts[def.key], {
       on = def.on, screen = true, sound = def.sound, chat = def.chat, flash = def.flash,
-      show = def.show or "center", stay = def.stay or false, volume = 100,
+      show = def.show or "center", tray = def.tray or false, stay = def.stay or false, volume = 100,
     })
     if def.extra then fill(db.alerts[def.key], def.extra) end
   end

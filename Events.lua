@@ -31,7 +31,7 @@ define("friendOn", "social", "Friend or guild member online", "Someone on your f
   "bnet", false, "Somebody", nil)
 define("friendOff", "social", "Friend or guild member offline", "The same when they leave.",
   "none", false, "Somebody", nil)
-for _, key in ipairs({ "friendOn", "friendOff" }) do GN.byKey[key].show, GN.byKey[key].flash = "side", false end
+for _, key in ipairs({ "friendOn", "friendOff" }) do GN.byKey[key].tray, GN.byKey[key].flash = true, false end
 
 define("auctionSold", "auction", "Auction sold", "A buyer took one of your auctions.",
   "coin", true, "Linen Cloth", "About 1s 90c after the cut")
@@ -76,13 +76,10 @@ define("breath", "character", "Running out of breath", "Your breath bar is down 
 define("fatigue", "character", "Fatigue", "You swam into deep water and will die unless you turn back.",
   "alarm", true, "Turn back", "Deep water tires you out")
 
--- Alerts that can wait go to the side of the screen, and routine results to the tray only. The rest use
--- the middle. Each can be changed in the settings.
-for _, key in ipairs({ "whisper", "mention", "mail", "auctionSold", "auctionOutbid", "durability", "bags",
-  "applicant", "listingDeclined" }) do
-  GN.byKey[key].show = "side"
+-- Routine results start in the tray only. The rest pop up.
+for _, key in ipairs({ "auctionSold", "auctionWon", "auctionExpired", "durability", "bags", "listingDeclined" }) do
+  GN.byKey[key].tray = true
 end
-for _, key in ipairs({ "auctionWon", "auctionExpired" }) do GN.byKey[key].show = "tray" end
 
 -- Messages -----------------------------------------------------------------
 

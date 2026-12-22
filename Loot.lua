@@ -4,7 +4,7 @@ local _, GN = ...
 -- loot history and tells only you. It is a guess from class rules: a player can have a good reason.
 
 GN.Define({
-  key = "ninja", category = "group", title = "Possible ninja loot", show = "side",
+  key = "ninja", category = "group", title = "Possible ninja loot",
   help = "Someone else won an item with Need that their class cannot use or rarely wants, or needed it for an off spec. The reason is a guess from class rules, and only you see it.",
   on = true, sound = "ping", chat = false, flash = false,
   test = function()

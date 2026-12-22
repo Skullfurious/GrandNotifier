@@ -1,6 +1,9 @@
 Grand Notifier changelog
 
 Unreleased
+- Every alert pops up in one place again, which you can drag. A second zone can be used for the alerts you choose.
+- A "Tray Only" box on every row, beside Chat. Sales, won and expired auctions, repairs, full bags, declined applications and friends start with it on.
+- The settings window is wider.
 - The bell can have its own color, or follow the theme as before.
 - Background sliders: 100% is now solid. The defaults are 75% for alerts and 90% for the tray, and saved values are reset once to match.
 
@@ -14,7 +17,7 @@ Unreleased
 - Possible ninja loot: names the winner and the reason when someone wins with Need on gear their class cannot use or rarely wants. Only you see it.
 - Alerts for group listings: someone applies to yours, a group invites you (with buttons), a group turns you down.
 - Accept and decline buttons on alerts for group and guild invites, summons, resurrections, duels, ready checks and battlegrounds. They press the buttons of the game's own window, are hidden in combat, and the alert stays until that window closes.
-- Alerts have a place: the center stack, a smaller side stack, or the tray only. Each stack holds up to three (1 to 6).
+- Each stack of alerts holds up to three (1 to 6).
 - An alert can stay until it is clicked. Settings have a second page for what all alerts share.
 - Removed the timed "now in your mail" notice after a sale. It could name sales that were not in the new mail.
 - Until you open the mailbox, further mail and auction results are quieter: a tray entry and a soft sound.

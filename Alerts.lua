@@ -75,7 +75,7 @@ function GN.Effects(key)
 end
 
 local DEFAULT_POS = { toast = { "TOP", 0, -160 }, prompt = { "CENTER", 0, 140 }, aimed = { "CENTER", 0, 210 },
-  side = { "BOTTOMRIGHT", -40, 230 } }
+  side = { "LEFT", 40, 120 } }
 local anchors, unlocked = {}, false
 
 -- The movable frame other alerts hang from. Returns it, creating it on first use.
@@ -115,8 +115,8 @@ end
 -- Shows or hides the drag handles. Returns the new state.
 function GN.SetUnlocked(flag)
   unlocked = flag and true or false
-  GN.Anchor("toast", 360, 72, "alerts")
-  GN.Anchor("side", 306, 61, "side alerts")
+  GN.Anchor("toast", 360, 72, "alerts, zone 1")
+  GN.Anchor("side", 360, 72, "alerts, zone 2")
   GN.Anchor("prompt", 300, 58, "kick / stun prompt")
   GN.Anchor("aimed", 320, 56, "cast on you")
   for _, a in pairs(anchors) do a.handle:SetShown(unlocked) end
@@ -130,10 +130,10 @@ end
 
 local toasts = {}
 
--- The two places alerts stack up in. Side alerts are drawn smaller.
+-- The two zones alerts stack up in. All of them use the first until the player moves some to the second.
 local AREAS = {
-  center = { anchor = "toast", scale = 1, label = "alerts" },
-  side = { anchor = "side", scale = 0.85, label = "side alerts" },
+  center = { anchor = "toast", scale = 1, label = "alerts, zone 1" },
+  side = { anchor = "side", scale = 1, label = "alerts, zone 2" },
 }
 
 local WIDTH, HEIGHT = 360, 72
@@ -381,7 +381,7 @@ function GN.Notify(key, who, text, force, quiet, icon, group)
     if c.key == def.category then category = c end
   end
   if not quiet and GN.Record then GN.Record(key, who, text, icon or category.icon, group) end
-  local area = AREAS[cfg.show] and cfg.show or quiet and "center" or nil -- nil: the tray only
+  local area = (quiet or not cfg.tray) and (AREAS[cfg.show] and cfg.show or "center") -- false: the tray only
   if area then
     GN.ApplyTheme() -- picks up changes made in the compass since the last alert
     local t

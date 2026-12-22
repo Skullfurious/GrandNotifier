@@ -3,13 +3,14 @@ local _, GN = ...
 -- The settings controls, laid out like the Grand Compass HUD options page and shown both under
 -- Options > AddOns and in their own window, plus /gnot.
 
-local WIDTH = 660
+local WIDTH = 660         -- fits the game's Options window
+local WINDOW_WIDTH = 720  -- our own window
 local PAGE_HEIGHT = 600   -- fits the game's Options window
 local WINDOW_HEIGHT = 740 -- our own window shows more of the list
 local ROW = 26
 local SIZES = { "Small", "Medium", "Large" }
-local PLACES = { "center", "side", "tray" }
-local PLACE_NAMES = { "Center Stack", "Side Stack", "Tray Only" }
+local PLACES = { "center", "side" }
+local PLACE_NAMES = { "Alert Zone 1", "Alert Zone 2" }
 
 -- A view is one copy of the controls: the window's or the Options page's.
 local window, views = nil, {}
@@ -374,15 +375,16 @@ local function openSounds(view, drop, def)
   end, true, false, true)
 end
 
--- One notification: on switch, name (click for more settings), chat line, sound and Test.
+-- One notification: on switch, name (click for more settings), tray only, chat line, sound and Test. The
+-- columns are placed from the right, so a wider window gives the names more room.
 local function buildRow(view, f, def, y)
-  local row = { def = def }
+  local row, right = { def = def }, view.width - 56
   row.on = check(f, nil, 0, y, function(state)
     GN.Config(def.key).on = state
     view.selected = def
   end)
   local name = CreateFrame("Button", nil, f)
-  name:SetSize(270, 22)
+  name:SetSize(right - 378, 22)
   name:SetPoint("TOPLEFT", 28, y)
   name:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
   row.chosen = name:CreateTexture(nil, "BACKGROUND")
@@ -396,28 +398,34 @@ local function buildRow(view, f, def, y)
   end))
   tooltip(name, function() return def.title end,
     function() return def.help .. " Click for more settings below." end)
-  row.chat = check(f, nil, 312, y, function(state) GN.Config(def.key).chat = state end)
-  local drop, value = dropdown(f, 352, y + 1, 196)
+  if not def.own then
+    row.tray = check(f, nil, right - 336, y, function(state) GN.Config(def.key).tray = state end)
+    tip(row.tray, "Tray Only", "No alert on screen. It still goes to the tray and rings the bell, with its sound, chat line and flash.")
+  end
+  row.chat = check(f, nil, right - 292, y, function(state) GN.Config(def.key).chat = state end)
+  local drop, value = dropdown(f, right - 252, y + 1, 196)
   row.sound = value
   drop:SetScript("OnClick", GN.Guard("sound list", function() openSounds(view, drop, def) end))
-  local test = button(f, "Test", 558, y, 46, function() def.test() end)
+  local test = button(f, "Test", right - 46, y, 46, function() def.test() end)
   test:SetHeight(22)
   view.rows[#view.rows + 1] = row
 end
 
 -- A scrolling list of every notification under its category, height pixels tall.
 local function buildRows(view, f, height)
-  label(f, "Chat", 328, -74, "GameFontNormalSmall")
-  label(f, "Sound", 368, -74, "GameFontNormalSmall")
+  local right = view.width - 40
+  label(f, "Tray Only", right - 352, -74, "GameFontNormalSmall")
+  label(f, "Chat", right - 292, -74, "GameFontNormalSmall")
+  label(f, "Sound", right - 252, -74, "GameFontNormalSmall")
   local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
   scroll:SetPoint("TOPLEFT", 16, -90)
-  scroll:SetSize(WIDTH - 48, height)
+  scroll:SetSize(view.width - 48, height)
   scroll:HookScript("OnVerticalScroll", function() view.list:Hide() end)
   local child = CreateFrame("Frame", nil, scroll)
   scroll:SetScrollChild(child)
   local y = 0
   for _, category in ipairs(GN.CATEGORIES) do
-    header(child, category.name, 0, y, 604)
+    header(child, category.name, 0, y, view.width - 56)
     y = y - 30
     for _, def in ipairs(GN.defs) do
       if def.category == category.key then
@@ -427,14 +435,14 @@ local function buildRows(view, f, height)
     end
     y = y - 8
   end
-  child:SetSize(WIDTH - 48, -y)
+  child:SetSize(view.width - 48, -y)
 end
 
 -- The other settings of the selected notification, shifted down by extra.
 local function buildDetail(view, f, extra)
-  view.title = header(f, "", 16, -428 - extra, 628)
+  view.title = header(f, "", 16, -428 - extra, view.width - 32)
   view.help = label(f, "", 16, -456 - extra, "GameFontHighlightSmall")
-  view.help:SetWidth(628)
+  view.help:SetWidth(view.width - 32)
   view.help:SetWordWrap(true)
   -- Writes one setting of the selected notification.
   local function write(key)
@@ -453,12 +461,12 @@ local function buildDetail(view, f, extra)
       refreshAll()
     end, false, true)
   end))
-  tip(where, "Where It Shows", "The center stack, the smaller side stack, or only the tray. Sound, chat and flash work in all three. Use Move Alerts to place the stacks.")
+  tip(where, "Where It Shows", "The zone this alert pops up in. Every alert uses zone 1 unless you change it here. Use Move Alerts to place the zones.")
   view.stay = check(f, "Stay Until Clicked", 166, y, write("stay"))
   tip(view.stay, "Stay Until Clicked", "Keeps the alert on screen until you click it.")
   view.screen = check(f, "Screen Alert", 16, y, write("screen"))
   view.flash = check(f, "Taskbar Flash", 330, y, write("flash"))
-  button(f, "Test", 594, y, 50, function() view.selected.test() end)
+  button(f, "Test", view.width - 66, y, 50, function() view.selected.test() end)
   y = y - 30
   view.volume = slider(f, "Volume", 16, y, 70, 120, { 0, 100, 5 }, "%",
     function() return GN.Config(view.selected.key).volume end, write("volume"), function()
@@ -511,7 +519,7 @@ end
 
 -- The page for settings shared by all alerts.
 local function buildDisplay(view, f)
-  header(f, "On Screen", 16, -84, 628)
+  header(f, "On Screen", 16, -84, view.width - 32)
   local function setting(name, y, range, suffix, key, help, changed, done)
     local s = slider(f, name, 16, y, 190, 220, range, suffix, function() return GN.db[key] end, function(v)
       GN.db[key] = v
@@ -520,8 +528,8 @@ local function buildDisplay(view, f)
     tip(s, name, help)
     view.sliders[#view.sliders + 1] = s
   end
-  setting("Most Alerts per Stack", -116, { 1, 6, 1 }, "", "maxAlerts",
-    "How many alerts each stack holds. Older ones make room for new ones and stay in the tray.")
+  setting("Most Alerts per Zone", -116, { 1, 6, 1 }, "", "maxAlerts",
+    "How many alerts each zone holds. Older ones make room for new ones and stay in the tray.")
   setting("Time on Screen", -146, { 3, 20, 1 }, " s", "duration", "How long an alert stays before it fades.")
   local function repaint() GN.ApplyTheme(true) end
   setting("Alert Background", -176, { 10, 100, 5 }, "%", "alertOpacity",
@@ -529,7 +537,7 @@ local function buildDisplay(view, f)
     function() preview(view.frame) end)
   setting("Tray Background", -206, { 10, 100, 5 }, "%", "trayOpacity",
     "The same for the notification tray. Open it with Recent to watch it change.", repaint)
-  header(f, "Bell", 16, -250, 628)
+  header(f, "Bell", 16, -250, view.width - 32)
   view.style = button(f, "", 16, -282, 190, function()
     GN.SetIconStyle(GN.db.iconStyle == "minimap" and "bell" or "minimap")
     refreshAll()
@@ -562,7 +570,7 @@ end
 -- The bar along the bottom.
 local function buildBottom(view, f, extra)
   local y = -568 - extra
-  rule(f, 16, -556 - extra, 628)
+  rule(f, 16, -556 - extra, view.width - 32)
   view.move = button(f, "Move Alerts", 16, y, 120, function()
     GN.SetUnlocked(not GN.Unlocked())
     refreshAll()
@@ -572,7 +580,7 @@ local function buildBottom(view, f, extra)
   button(f, "All Off", 238, y, 90, function() setAll(false) end)
   tip(button(f, "Recent", 334, y, 90, function() GN.ToggleTray() end), "Recent",
     "Lists your recent notifications.")
-  view.page = button(f, "", 494, y, 150, function()
+  view.page = button(f, "", view.width - 166, y, 150, function()
     view.showDisplay = not view.showDisplay
     view.list:Hide()
     refreshAll()
@@ -580,7 +588,7 @@ local function buildBottom(view, f, extra)
   tip(view.page, "Settings Page", "Switches between the list of alerts and the settings shared by all of them.")
   view.errors = CreateFrame("Frame", nil, f)
   view.errors:SetSize(150, 20)
-  view.errors:SetPoint("TOPLEFT", 494, -432 - extra)
+  view.errors:SetPoint("TOPLEFT", view.width - 166, -432 - extra)
   view.errors:EnableMouse(true)
   local errorText = view.errors:CreateFontString(nil, "OVERLAY", "GameFontRedSmall")
   errorText:SetPoint("RIGHT")
@@ -594,6 +602,7 @@ local function refresh(view)
     local on = GN.Config(row.def.key).on
     row.on:SetChecked(on)
     row.chat:SetChecked(GN.Config(row.def.key).chat)
+    if row.tray then row.tray:SetChecked(GN.Config(row.def.key).tray) end
     row.sound:SetText(GN.SoundName(GN.Config(row.def.key).sound))
     local shade = on and 1 or 0.45
     row.text:SetTextColor(shade, shade, shade)
@@ -605,8 +614,9 @@ local function refresh(view)
   view.help:SetText(def.key == "interrupt" and (def.help .. " Found: " .. GN.KnownControls() .. ".") or def.help)
   view.screen:SetChecked(cfg.screen)
   view.screen:SetShown(def.own == true)
-  view.where:SetShown(not def.own)
-  view.stay:SetShown(not def.own)
+  local pops = not def.own and not cfg.tray -- the zone and staying up mean nothing for the tray only
+  view.where:SetShown(pops)
+  view.stay:SetShown(pops)
   view.stay:SetChecked(cfg.stay)
   for i, key in ipairs(PLACES) do
     if key == cfg.show then view.place:SetText(PLACE_NAMES[i]) end
@@ -636,9 +646,9 @@ function refreshAll()
   for _, view in ipairs(views) do refresh(view) end
 end
 
--- Fills f, a WIDTH wide frame at least PAGE_HEIGHT tall, with the controls. Returns the view.
+-- Fills f, at least WIDTH wide and PAGE_HEIGHT tall, with the controls. Returns the view.
 local function buildBody(f)
-  local view = { frame = f, rows = {}, sliders = {}, selected = GN.byKey.interrupt }
+  local view = { frame = f, width = f:GetWidth(), rows = {}, sliders = {}, selected = GN.byKey.interrupt }
   view.list = buildList(f)
   buildTop(view, f)
   local extra = f:GetHeight() - PAGE_HEIGHT
@@ -659,7 +669,7 @@ end
 local function build()
   local f = CreateFrame("Frame", "GrandNotifierWindow", UIParent)
   window = f
-  f:SetSize(WIDTH, WINDOW_HEIGHT)
+  f:SetSize(WINDOW_WIDTH, WINDOW_HEIGHT)
   f:SetPoint("CENTER")
   f:SetFrameStrata("DIALOG")
   f:SetToplevel(true)
