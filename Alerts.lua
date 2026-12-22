@@ -4,7 +4,8 @@ local _, GN = ...
 
 -- kit is the client's SOUNDKIT name; id is used when the client has no such name. For your own sound, add
 -- a line with file instead (.ogg or .mp3), for example:
---   { key = "chime", name = "Chime", file = "Interface\\AddOns\\GrandNotifier\\Sounds\\chime.ogg" },
+--   { key = "chime", name = "Chime", file = "Interface\\AddOns\\GrandNotifier\\Sounds\\chime.ogg", levels = true },
+-- levels says that quieter copies named chime-25.ogg, chime-50.ogg and chime-75.ogg are beside it.
 GN.SOUNDS = {
   { key = "none", name = "Silent" },
   { key = "tell", name = "Whisper", kit = "TELL_MESSAGE", id = 3081 },
@@ -40,20 +41,35 @@ function GN.SoundName(key)
   return (soundByKey[key] or soundByKey.none).name
 end
 
--- Plays a sound key on the Master channel, so it is heard with effects turned down. Returns nothing.
-function GN.Sound(key)
+-- Plays a sound key on the Master channel, so it is heard with effects turned down. volume is 0 to 100.
+-- The client can play its own sounds at any volume but not an addon's files, so a file with quieter copies
+-- (see GN.SOUNDS) plays the nearest one. Returns nothing.
+function GN.Sound(key, volume)
   local s = soundByKey[key]
-  if not s then return end
-  if s.file then GN.Call(PlaySoundFile, s.file, "Master") return end
+  volume = volume or 100
+  if not s or volume <= 0 then return end
+  if s.file then
+    local file = s.file
+    if s.levels and volume < 88 then
+      file = file:gsub("%.(%w+)$", (volume < 38 and "-25" or volume < 63 and "-50" or "-75") .. ".%1")
+    end
+    GN.Call(PlaySoundFile, file, "Master")
+    return
+  end
   if not s.id then return end
-  GN.Call(PlaySound, SOUNDKIT and s.kit and SOUNDKIT[s.kit] or s.id, "Master")
+  local id = SOUNDKIT and s.kit and SOUNDKIT[s.kit] or s.id
+  if volume >= 100 then
+    GN.Call(PlaySound, id, "Master")
+  else
+    GN.Call(PlaySound, id, "Master", false, false, nil, volume / 100)
+  end
 end
 
 -- Sound, chat line and taskbar flash for a notification. Returns nothing.
 function GN.Effects(key)
   local def, cfg = GN.byKey[key], GN.Config(key)
   if not (def and cfg) then return end
-  GN.Sound(cfg.sound)
+  GN.Sound(cfg.sound, cfg.volume)
   if cfg.chat then print("|cffffd100Grand Notifier:|r " .. def.title) end
   if cfg.flash then GN.Call(FlashClientIcon) end
 end
@@ -348,7 +364,7 @@ function GN.Repeat(key, who, text, group, icon)
   end
   if cfg.sound ~= "none" and GetTime() - softAt >= 5 then
     softAt = GetTime()
-    GN.Sound("page")
+    GN.Sound("page", cfg.volume)
   end
 end
 

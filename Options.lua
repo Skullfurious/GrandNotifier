@@ -286,7 +286,7 @@ local function openSounds(view, drop, def)
   end
   view.list.open(drop, names, selected, function(i)
     cfg.sound = GN.SOUNDS[i].key
-    GN.Sound(cfg.sound)
+    GN.Sound(cfg.sound, cfg.volume)
     refreshAll()
   end, true)
 end
@@ -377,10 +377,17 @@ local function buildDetail(view, f, extra)
   view.flash = check(f, "Taskbar Flash", 330, y, write("flash"))
   button(f, "Test", 594, y, 50, function() view.selected.test() end)
   y = y - 30
+  view.volume = slider(f, "Volume", 16, y, 70, 120, { 0, 100, 5 }, "%",
+    function() return GN.Config(view.selected.key).volume end, write("volume"), function()
+      local cfg = GN.Config(view.selected.key)
+      GN.Sound(cfg.sound, cfg.volume)
+    end)
+  view.sliders[#view.sliders + 1] = view.volume
+  tip(view.volume, "Volume", "How loud this alert's sound is. Let go to hear it.")
 
   -- Only the cast banner has these.
   local banner = CreateFrame("Frame", nil, f)
-  banner:SetPoint("TOPLEFT", 260, y)
+  banner:SetPoint("TOPLEFT", 270, y)
   banner:SetSize(320, 24)
   view.banner = banner
   view.icon = check(banner, "Spell Icon", 0, 0, write("icon"))

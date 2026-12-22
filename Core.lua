@@ -122,7 +122,7 @@ GN.On("ADDON_LOADED", function(name)
     if type(saved) == "table" and saved.show == nil and saved.screen == false and not def.own then saved.show = "tray" end
     db.alerts[def.key] = fill(db.alerts[def.key], {
       on = def.on, screen = true, sound = def.sound, chat = def.chat, flash = def.flash,
-      show = def.show or "center", stay = def.stay or false,
+      show = def.show or "center", stay = def.stay or false, volume = 100,
     })
     if def.extra then fill(db.alerts[def.key], def.extra) end
   end
