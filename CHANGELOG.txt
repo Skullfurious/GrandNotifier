@@ -1,5 +1,8 @@
 Grand Notifier changelog
 
+Unreleased
+- Background sliders: 100% is now solid. The defaults are 75% for alerts and 90% for the tray, and saved values are reset once to match.
+
 0.2.0
 - The sound and theme lists have a search box: type to narrow, arrow keys to move, Enter to pick.
 - A volume slider for each alert.

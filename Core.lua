@@ -108,8 +108,11 @@ end
 
 GN.On("ADDON_LOADED", function(name)
   if name ~= ADDON then return end
-  local db = fill(GrandNotifierDB, { enabled = true, theme = "Match compass", minimap = true, iconStyle = "bell", bellSize = 100, minimapAngle = 215, duration = 6, durability = 25, bagSlots = 2, maxAlerts = 3,
-    alertOpacity = 100, trayOpacity = 100 })
+  -- Settings saved before rev 2: 100% background was not solid then, so both sliders take their new defaults.
+  local old = type(GrandNotifierDB) == "table" and GrandNotifierDB.rev == nil
+  if old then GrandNotifierDB.alertOpacity, GrandNotifierDB.trayOpacity = nil, nil end
+  local db = fill(GrandNotifierDB, { rev = 2, enabled = true, theme = "Match compass", minimap = true, iconStyle = "bell", bellSize = 100, minimapAngle = 215, duration = 6, durability = 25, bagSlots = 2, maxAlerts = 3,
+    alertOpacity = 75, trayOpacity = 90 })
   db.alerts = fill(db.alerts, {})
   db.positions = fill(db.positions, {})
   db.posts = fill(db.posts, {}) -- item name -> what you last posted it for

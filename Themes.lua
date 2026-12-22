@@ -87,8 +87,8 @@ end
 
 local function paintPlate(p, t)
   -- Only the background thins out, so text, icons and edges stay readable.
-  local share = p.opacity and GN.db[p.opacity] / 100 or 1
-  if p.fill then p.fill:SetColorTexture(t.bg[1], t.bg[2], t.bg[3], (t.alpha or 0.90) * share) end
+  local alpha = p.opacity and GN.db[p.opacity] / 100 or t.alpha or 0.90 -- 100% is solid
+  if p.fill then p.fill:SetColorTexture(t.bg[1], t.bg[2], t.bg[3], alpha) end
   local edge = t.edge or t.accent
   for _, line in ipairs(p.lines) do
     local a = line.alpha * p.strength
