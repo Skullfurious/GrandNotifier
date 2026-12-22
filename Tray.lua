@@ -724,6 +724,15 @@ local function editMode(bell)
   } })
 end
 
+-- The client writes some names as a code that only works until you log out ("|K"). Old ones are replaced.
+GN.On("PLAYER_LOGIN", function()
+  for _, entry in ipairs(history()) do
+    for _, field in ipairs({ "who", "text" }) do
+      if type(entry[field]) == "string" and entry[field]:find("|K", 1, true) then entry[field] = "Name not kept" end
+    end
+  end
+end)
+
 GN.On("PLAYER_LOGIN", function()
   local bell = CreateFrame("Button", "GrandNotifierBell", UIParent)
   bell:SetSize(52, 52)

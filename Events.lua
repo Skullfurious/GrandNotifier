@@ -47,6 +47,13 @@ define("summon", "group", "Summon waiting", "A summon is waiting for you to acce
 define("resurrect", "group", "Resurrection offered", "Someone is resurrecting you.",
   "ready", true, "Somebody", nil)
 
+define("applicant", "group", "Group applicant", "Someone applied to your group listing. The game only lets its own window invite them, so this alert has no buttons.",
+  "invite", true, "Somebody", "Level 24 Rogue, damage")
+define("listingInvite", "group", "Invited from a listing", "A listed group you applied to has invited you.",
+  "ready", true, "Deadmines, need damage", nil)
+define("listingDeclined", "group", "Application turned down", "A listed group declined you, filled up or closed.",
+  "page", true, "Deadmines, need damage", "The group is full")
+
 define("durability", "character", "Gear needs repair", "An equipped item dropped below 25% durability.",
   "invite", true, nil, "Lowest item at 20%")
 define("bags", "character", "Bags almost full", "Two or fewer free bag slots.",
@@ -54,7 +61,8 @@ define("bags", "character", "Bags almost full", "Two or fewer free bag slots.",
 
 -- Alerts that can wait go to the side of the screen, and routine results to the tray only. The rest use
 -- the middle. Each can be changed in the settings.
-for _, key in ipairs({ "whisper", "mention", "mail", "auctionSold", "auctionOutbid", "durability", "bags" }) do
+for _, key in ipairs({ "whisper", "mention", "mail", "auctionSold", "auctionOutbid", "durability", "bags",
+  "applicant", "listingDeclined" }) do
   GN.byKey[key].show = "side"
 end
 for _, key in ipairs({ "auctionWon", "auctionExpired" }) do GN.byKey[key].show = "tray" end
@@ -493,6 +501,59 @@ GN.On("CONFIRM_SUMMON", function()
   local who = GN.Call(C_SummonInfo and C_SummonInfo.GetSummonConfirmSummoner)
   local where = GN.Call(C_SummonInfo and C_SummonInfo.GetSummonConfirmAreaName)
   GN.Notify("summon", who, where)
+end)
+
+-- True when you may invite people to your group.
+local function canInvite()
+  return not GN.Yes(GN.Call(IsInGroup)) or GN.Yes(GN.Call(UnitIsGroupLeader, "player"))
+    or GN.Yes(GN.Call(UnitIsGroupAssistant, "player"))
+end
+
+-- "Level 24 Rogue, tank or healer" from what can be read, or nil.
+local function describeApplicant(class, level, tank, healer, damage)
+  if GN.Secret(class) or GN.Secret(level) or type(class) ~= "string" then return end
+  local roles = {}
+  for _, role in ipairs({ { tank, "tank" }, { healer, "healer" }, { damage, "damage" } }) do
+    if GN.Yes(role[1]) then roles[#roles + 1] = role[2] end
+  end
+  local line = type(level) == "number" and level > 0 and ("Level %d %s"):format(level, class) or class
+  return #roles > 0 and (line .. ", " .. table.concat(roles, " or ")) or line
+end
+
+local announced = {} -- applicants already announced for the current listing
+GN.On("LFG_LIST_ACTIVE_ENTRY_UPDATE", function(created)
+  if GN.Yes(created) then announced = {} end
+end)
+
+GN.On("LFG_LIST_APPLICANT_LIST_UPDATED", function(new, withData)
+  if not (C_LFGList and GN.Yes(new) and GN.Yes(withData) and canInvite()) then return end
+  for _, id in ipairs(GN.Call(C_LFGList.GetApplicants) or {}) do
+    local info = GN.Call(C_LFGList.GetApplicantInfo, id)
+    if not GN.Secret(id) and not announced[id] and not GN.Secret(info) and type(info) == "table"
+      and info.applicationStatus == "applied" then
+      announced[id] = true
+      local name, _, class, level, _, _, tank, healer, damage = GN.Call(C_LFGList.GetApplicantMemberInfo, id, 1)
+      local line = describeApplicant(class, level, tank, healer, damage)
+      if type(info.numMembers) == "number" and info.numMembers > 1 then
+        line = (line and line .. ", " or "") .. "group of " .. info.numMembers
+      end
+      GN.Notify("applicant", name, line)
+    end
+  end
+end)
+
+-- What to say for each way an application can end without a group.
+local TURNED_DOWN = {
+  declined = "The group declined", declined_full = "The group is full",
+  declined_delisted = "The listing was taken down", timedout = "Your application expired",
+}
+GN.On("LFG_LIST_APPLICATION_STATUS_UPDATED", function(_, status, _, group)
+  if GN.Secret(status) then return end
+  if status == "invited" then
+    GN.Notify("listingInvite", group)
+  elseif TURNED_DOWN[status] then
+    GN.Notify("listingDeclined", group, TURNED_DOWN[status])
+  end
 end)
 
 -- Character ----------------------------------------------------------------

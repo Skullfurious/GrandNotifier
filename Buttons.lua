@@ -50,6 +50,11 @@ ask("pvpQueue", function()
   if type(f) == "table" then return visible(f.enterButton), visible(f.leaveButton) end
 end)
 
+ask("listingInvite", function()
+  local f = LFGListInviteDialog
+  if type(f) == "table" then return visible(f.AcceptButton), visible(f.DeclineButton) end
+end)
+
 -- Builds one secure button. index 1 accepts, 2 declines.
 local function build(t, index)
   local b = CreateFrame("Button", nil, UIParent, "SecureActionButtonTemplate")
