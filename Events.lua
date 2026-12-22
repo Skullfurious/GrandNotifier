@@ -59,6 +59,12 @@ define("durability", "character", "Gear needs repair", "An equipped item dropped
 define("bags", "character", "Bags almost full", "Two or fewer free bag slots.",
   "invite", true, nil, "2 slots free")
 
+define("afk", "character", "You are away", "The game marked you as away. The alert leaves when you are back.",
+  "alarm1", true, "Marked as away", "Logged out in about 25 minutes")
+define("afkKick", "character", "About to be logged out", "About a minute before the game logs you out for being away. It counts from the moment you are marked away, so typing /afk yourself makes it early.",
+  "alarm", true, "About a minute left", "Move or use an ability to stay online")
+GN.byKey.afk.stay, GN.byKey.afkKick.stay = true, true -- you are not there to see them fade
+
 -- Alerts that can wait go to the side of the screen, and routine results to the tray only. The rest use
 -- the middle. Each can be changed in the settings.
 for _, key in ipairs({ "whisper", "mention", "mail", "auctionSold", "auctionOutbid", "durability", "bags",
@@ -593,6 +599,39 @@ local function checkBags()
     GN.Notify("bags", nil, ("%d slots free"):format(free))
   end
 end
+
+-- The game marks you away after 5 idle minutes and logs you out after 30, so 25 are left once marked.
+local AWAY_LEFT, AWAY_WARN = 25 * 60, 60
+local away, kickTimer = false, nil
+
+-- Announces that you will be logged out soon, unless that was said already.
+local function warnKick(line)
+  if not away or away == "warned" then return end
+  away = "warned"
+  GN.Notify("afkKick", line, "Move or use an ability to stay online", false, false, nil, "afk:kick")
+end
+
+-- Reads whether you are away. The first alert starts the countdown, and coming back clears both.
+local function checkAway()
+  local now = GN.Call(UnitIsAFK, "player")
+  if GN.Secret(now) then return end
+  if now and not away then
+    away = true
+    GN.Notify("afk", "Marked as away", "Logged out in about 25 minutes", false, false, nil, "afk")
+    kickTimer = C_Timer.NewTimer(AWAY_LEFT - AWAY_WARN, GN.Guard("away", function() warnKick("About a minute left") end))
+  elseif not now and away then
+    away = false
+    if kickTimer then kickTimer:Cancel() end
+    GN.Dismiss("afk")
+    GN.Dismiss("afk:kick")
+  end
+end
+
+GN.On("PLAYER_FLAGS_CHANGED", function(unit)
+  if not GN.Secret(unit) and unit == "player" then checkAway() end
+end)
+-- The 20 second logout countdown, in case it comes before the estimate.
+GN.On("PLAYER_CAMPING", function() warnKick("Logging out in 20 seconds") end)
 
 GN.On("UPDATE_INVENTORY_DURABILITY", checkGear)
 GN.On("BAG_UPDATE_DELAYED", checkBags)
