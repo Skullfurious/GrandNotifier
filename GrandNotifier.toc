@@ -5,8 +5,11 @@
 ## Version: 0.1.0
 ## SavedVariables: GrandNotifierDB
 ## OptionalDeps: GrandCompassHUD
-## IconTexture: Interface\Icons\INV_Misc_Bell_01
+## IconTexture: Interface\AddOns\GrandNotifier\media\bell_icon.tga
 ## AddonCompartmentFunc: GrandNotifier_Click
+
+Libs\LibStub\LibStub.lua
+Libs\LibEditMode\embed.xml
 
 Core.lua
 Themes.lua

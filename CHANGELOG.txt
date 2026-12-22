@@ -1,4 +1,21 @@
 Grand Notifier changelog
 
+Unreleased
+- Repeat auction house mail within 90 seconds is counted on one tray entry, with one alert.
+- Text is redrawn when the UI scale or display size changes.
+- Themed text uses a drop shadow in place of an outline.
+- New "Cast aimed at you" banner with spell icon and caster name; size, icon and name are settings.
+- Settings: chat line and sound on every row, scrolling list, taller window.
+- Custom sound files can be added to the sound list in Alerts.lua.
+- The notification tray opens with the animation of Grand Compass HUD's XP tooltip.
+- New animated bell icon, tinted by the theme. It can float on its own or sit on the minimap.
+- The floating bell can be moved and resized in Edit Mode (uses LibEditMode).
+- One theme preview at a time, placed clear of the theme buttons.
+- Creature targeting alert also checks threat. "/gnot targets" reports what the client shows.
+- Settings box borders no longer snap away.
+- One alert per cast: the red kick prompt, with a "cast on you" tag, replaces the banner for that cast.
+- The kick prompt names the cast, shows your ability's icon and fades in.
+- The kick prompt flashes for casts at you. Its Test alternates between a cast at you and at someone else.
+
 0.1.0
 - First version under git: alerts and a notification tray.

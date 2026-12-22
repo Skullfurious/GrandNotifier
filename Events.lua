@@ -396,6 +396,10 @@ end
 local hadMail, lastSenders = false, ""
 local quietUntil, atMailbox = 0, false
 
+-- Seconds during which more auction house mail is counted on the first alert instead of raising another.
+local REPEAT_SPAN = 90
+local ahGroup, ahAt = nil, 0
+
 -- Reads who has sent unread mail and raises "mail" when something new is there. reminder is true when
 -- the client is only repeating itself: after a loading screen or closing the mailbox.
 local function checkMail(reminder)
@@ -421,7 +425,15 @@ local function checkMail(reminder)
     end
   end
   if sent or sold or GetTime() - lastSpecific < 5 or not new then return end
-  GN.Notify("mail", quip(), senders ~= "" and ("From " .. senders) or "Open a mailbox to see what it is")
+  local ahOnly = #names > 0
+  for _, name in ipairs(names) do
+    if not isAuctionHouse(name) then ahOnly = false end
+  end
+  local who, line = quip(), senders ~= "" and ("From " .. senders) or "Open a mailbox to see what it is"
+  if not ahOnly then return GN.Notify("mail", who, line) end
+  if ahGroup and GetTime() - ahAt < REPEAT_SPAN then return GN.Repeat("mail", who, line, ahGroup) end
+  local group = "ahmail:" .. time()
+  if GN.Notify("mail", who, line, false, false, nil, group) then ahGroup, ahAt = group, GetTime() end
 end
 
 GN.On("UPDATE_PENDING_MAIL", function()
@@ -436,7 +448,7 @@ end)
 
 -- Opening the mailbox shows you everything, so what was waiting to be announced is dropped.
 GN.On("MAIL_SHOW", function()
-  atMailbox = true
+  atMailbox, ahGroup = true, nil
   for i = #GN.db.due, 1, -1 do
     local sale = GN.db.due[i]
     if type(sale) ~= "table" or (mySale(sale) and time() >= (sale.at or 0)) then table.remove(GN.db.due, i) end

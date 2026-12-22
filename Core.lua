@@ -106,7 +106,7 @@ end
 
 GN.On("ADDON_LOADED", function(name)
   if name ~= ADDON then return end
-  local db = fill(GrandNotifierDB, { enabled = true, theme = "Match compass", minimap = true, minimapAngle = 215, duration = 6, durability = 25, bagSlots = 2 })
+  local db = fill(GrandNotifierDB, { enabled = true, theme = "Match compass", minimap = true, iconStyle = "bell", bellSize = 100, minimapAngle = 215, duration = 6, durability = 25, bagSlots = 2 })
   db.alerts = fill(db.alerts, {})
   db.positions = fill(db.positions, {})
   db.posts = fill(db.posts, {}) -- item name -> what you last posted it for
@@ -117,6 +117,7 @@ GN.On("ADDON_LOADED", function(name)
     db.alerts[def.key] = fill(db.alerts[def.key], {
       on = def.on, screen = true, sound = def.sound, chat = def.chat, flash = def.flash,
     })
+    if def.extra then fill(db.alerts[def.key], def.extra) end
   end
   GrandNotifierDB = db
   GN.db = db

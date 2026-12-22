@@ -74,7 +74,7 @@ end
 
 local function place(card)
   card:ClearAllPoints()
-  card:SetPoint("TOPLEFT", tray, "TOPLEFT", 10 + card.x, -(HEADER + card.y))
+  card:SetPoint("TOPLEFT", tray.body, "TOPLEFT", 10 + card.x, -(HEADER + card.y))
   card:SetAlpha(math.max(0, math.min(1, card.a)))
 end
 
@@ -193,7 +193,7 @@ end
 local function newCard()
   local card = table.remove(cardPool)
   if card then return card end
-  card = CreateFrame("Frame", nil, tray)
+  card = CreateFrame("Frame", nil, tray.body)
   card:SetSize(CARD_W, CARD_H)
   GN.Plate(card, 7, 3, false, 0.45)
   local lift = card:CreateTexture(nil, "BORDER", nil, -1) -- lightens the card against the panel
@@ -274,7 +274,7 @@ function refresh()
       heading, shownHeads = label, shownHeads + 1
       local head = heads[shownHeads]
       if not head then
-        head = tray:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        head = tray.body:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         GN.Text(head, "accent", 11)
         heads[shownHeads] = head
       end
@@ -288,7 +288,7 @@ function refresh()
     if not card then
       card = newCard()
       card.x, card.y, card.a = 0, y, 0 -- fades in where it belongs
-      card:SetFrameLevel(tray:GetFrameLevel() + 2)
+      card:SetFrameLevel(tray.body:GetFrameLevel() + 2)
       cards[entry] = card
       fill(card, entry)
       place(card)
@@ -315,8 +315,59 @@ function refresh()
   tray.clear:SetShown(#list > 0)
 end
 
+-- The opening animation of Grand Compass HUD's XP tooltip: slide out and fade in, grow to full height,
+-- and draw the border from the middles. Its timings are used when the compass has saved its own.
+local TIMING = { slideDur = 0.7, slideDist = 24, growDur = 0.5, linesDur = 0.5 }
+local opening -- seconds since the tray opened, or nil when it is at rest
+
+local function timing(key)
+  local db = GrandCompassHUDDB
+  local v = type(db) == "table" and type(db.tipP) == "table" and db.tipP[key]
+  return type(v) == "number" and v > 0 and v or TIMING[key]
+end
+
+local function clamp(x) return math.max(0, math.min(1, x)) end
+
+local function easeOutExpo(x)
+  x = clamp(x)
+  return x >= 1 and 1 or 1 - 2 ^ (-10 * x)
+end
+
+local function easeInOutExpo(x)
+  x = clamp(x)
+  if x == 0 or x == 1 then return x end
+  if x < 0.5 then return 2 ^ (20 * x - 10) / 2 end
+  return (2 - 2 ^ (10 - 20 * x)) / 2
+end
+
+-- Draws the tray as it is t seconds after opening.
+local function reveal(t)
+  local full = HEADER + LIST + FOOTER
+  local grow = 1 - (1 - clamp(t / timing("growDur"))) ^ 3
+  local slide = (1 - easeOutExpo(t / timing("slideDur"))) * timing("slideDist")
+  local done = t >= math.max(timing("slideDur"), timing("growDur"), timing("linesDur") + 0.05)
+  local p = tray.place
+  tray:SetAlpha(clamp(t / (timing("slideDur") * 0.5)))
+  tray:SetHeight(math.max(2, math.floor(full * grow + 0.5)))
+  if p then -- starts nearer the icon and moves away from it
+    tray:ClearAllPoints()
+    tray:SetPoint(p[1], p[2], p[3], p[4], p[5] - p[6] * slide)
+  end
+  GN.DrawPlate(tray.plate, easeInOutExpo((t - 0.05) / timing("linesDur")))
+  -- Cards can be swiped out past the edges, so the content is only clipped while it opens.
+  if tray.clip.SetClipsChildren then tray.clip:SetClipsChildren(not done) end
+  opening = not done and t or nil
+end
+
+-- Starts the animation, or shows the tray at rest when the compass has animations switched off.
+local function open()
+  local db = GrandCompassHUDDB
+  reveal(type(db) == "table" and db.tipAnim == false and 60 or 0)
+end
+
 local function animate(_, elapsed)
   local dt = math.min(elapsed, 0.05)
+  if opening then reveal(opening + dt) end
   local k = 1 - math.exp(-18 * dt) -- settles in about a fifth of a second
   if drag then follow() end
   for _, card in pairs(cards) do
@@ -365,24 +416,31 @@ local function build()
   tray:EnableMouse(true)
   tray:EnableMouseWheel(true)
   tray:Hide()
-  GN.Plate(tray, 18, 14, true)
+  tray.plate = GN.Plate(tray, 18, 14, true)
+  tray.clip = CreateFrame("Frame", nil, tray)
+  tray.clip:SetAllPoints()
+  local body = CreateFrame("Frame", nil, tray.clip) -- fixed size, so growing uncovers it without squashing
+  body:SetSize(WIDTH, HEADER + LIST + FOOTER)
+  body:SetPoint("TOPLEFT")
+  tray.body = body
   tray:SetClampRectInsets(-18, 18, 14, -14) -- keeps the line ends on screen too
   -- A rule under the header that fades at both ends.
-  local rule = CreateFrame("Frame", nil, tray)
+  local rule = CreateFrame("Frame", nil, body)
   rule:SetPoint("TOPLEFT", 60, -HEADER + 3)
   rule:SetPoint("TOPRIGHT", -60, -HEADER + 3)
   rule:SetHeight(1)
   GN.Rule(rule, 46)
-  local title = tray:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  local title = body:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   GN.Text(title, "accent", 16)
   title:SetPoint("TOPLEFT", 14, -16)
   title:SetText("Notifications")
 
-  local close = CreateFrame("Button", nil, tray, "UIPanelCloseButton")
+  local close = CreateFrame("Button", nil, body, "UIPanelCloseButton")
+  close:SetScript("OnClick", function() tray:Hide() end) -- the template would hide only body
   close:SetPoint("TOPRIGHT", -6, -11)
   -- A small push button.
   local function button(label, width, onClick)
-    local b = CreateFrame("Button", nil, tray, "UIPanelButtonTemplate")
+    local b = CreateFrame("Button", nil, body, "UIPanelButtonTemplate")
     b:SetSize(width, 22)
     b:SetText(label)
     b:SetScript("OnClick", GN.Guard("tray " .. label, onClick))
@@ -392,9 +450,9 @@ local function build()
   tray.clear:SetPoint("TOPRIGHT", -40, -16)
   tray.undo = button("Undo", 70, undo)
   tray.undo:SetPoint("BOTTOMRIGHT", -18, 6)
-  tray.more = tray:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  tray.more = body:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   tray.more:SetPoint("BOTTOMLEFT", 18, 12)
-  tray.empty = tray:CreateFontString(nil, "OVERLAY", "GameFontDisableLarge")
+  tray.empty = body:CreateFontString(nil, "OVERLAY", "GameFontDisableLarge")
   tray.empty:SetPoint("CENTER", 0, 0)
   tray.empty:SetText("All caught up")
 
@@ -413,6 +471,9 @@ local function anchor()
   tray:ClearAllPoints()
   local x, y
   if icon then x, y = icon:GetCenter() end
+  tray.place = nil
+  tray.body:ClearAllPoints()
+  tray.body:SetPoint("TOPLEFT")
   if not x then
     tray:SetPoint("CENTER")
     return
@@ -421,7 +482,12 @@ local function anchor()
   local right = x * scale > UIParent:GetWidth() / 2
   local top = y * scale > UIParent:GetHeight() / 2
   local side = right and "RIGHT" or "LEFT"
-  tray:SetPoint((top and "TOP" or "BOTTOM") .. side, icon, (top and "BOTTOM" or "TOP") .. side, 0, top and -18 or 18) -- clear of the line ends
+  -- point, frame, its point, x, y (clear of the line ends), and which way is away from the icon
+  tray.place = { (top and "TOP" or "BOTTOM") .. side, icon, (top and "BOTTOM" or "TOP") .. side, 0, top and -18 or 18, top and 1 or -1 }
+  tray:SetPoint(unpack(tray.place, 1, 5))
+  -- Held by the edge that stays still, so a tray opening upwards is uncovered from the bottom.
+  tray.body:ClearAllPoints()
+  tray.body:SetPoint(top and "TOPLEFT" or "BOTTOMLEFT")
 end
 
 -- Opens or closes the list of recent notifications.
@@ -436,6 +502,7 @@ function GN.ToggleTray()
   tray:Show()
   GN.ApplyTheme()
   refresh()
+  open()
 end
 
 -- Adds a raised notification to the history. who and text may be hidden values. An entry of the same
@@ -457,36 +524,100 @@ function GN.Record(key, who, text, image, group)
   end
   list[#list + 1] = entry
   while #list > KEEP do table.remove(list, 1) end
+  GN.RingBell()
   refresh()
   badge()
 end
 
 -- The icon ----------------------------------------------------------------
+-- Two buttons share the work: a floating bell that stays off the minimap, where button collectors do not
+-- look for it, and an ordinary minimap button. GN.db.iconStyle picks one.
 
--- Puts the icon where it was left: free on the screen, or on the minimap's ring.
+local MEDIA = "Interface\\AddOns\\GrandNotifier\\media\\"
+-- Each sheet holds 24 frames, 8 to a row, in 64 pixel cells of a 512 x 256 texture.
+local RING, SHINE = MEDIA .. "bell_ring.tga", MEDIA .. "bell_shine.tga"
+local FRAMES, PER_SECOND = 24, 24
+local buttons = {} -- bell and minimap
+
+local function setFrame(art, index)
+  local col, row = index % 8, math.floor(index / 8)
+  art:SetTexCoord(col / 8, (col + 1) / 8, row / 4, (row + 1) / 4)
+end
+
+local REST = 6 -- the frame of the idle shine the bell rests on, and where its loop starts
+
+local animator = CreateFrame("Frame")
+-- playing is the sheet in motion, first the frame it started at, shown the frame last reached (not wrapped).
+local playing, first, shown, elapsedTime = nil, 0, 0, 0
+local hovering = false
+animator:Hide()
+
+local function rest()
+  if icon then
+    icon.art:SetTexture(SHINE)
+    setFrame(icon.art, REST)
+  end
+  playing = nil
+  animator:Hide()
+end
+
+local function play(sheet, from)
+  if not (icon and icon:IsShown()) then return end
+  playing, first, shown, elapsedTime = sheet, from, from, 0
+  icon.art:SetTexture(sheet)
+  setFrame(icon.art, from)
+  animator:Show()
+end
+
+animator:SetScript("OnUpdate", function(_, elapsed)
+  if not icon then return rest() end
+  elapsedTime = elapsedTime + elapsed
+  local at = first + math.floor(elapsedTime * PER_SECOND)
+  if playing == RING then
+    -- The swing ends lit like frame 0 of the shine, which then carries the light on to the resting frame.
+    if at >= FRAMES then return play(SHINE, 0) end
+  else
+    -- The shine loops while the pointer is on the bell, and stops the next time it passes the resting frame.
+    local passed = math.floor((at - REST) / FRAMES) > math.floor((shown - REST) / FRAMES)
+    if passed and not hovering then return rest() end
+    shown = at
+  end
+  setFrame(icon.art, at % FRAMES)
+end)
+
+-- Swings the bell once. A swing already under way is left to finish.
+function GN.RingBell()
+  if playing ~= RING then play(RING, 0) end
+end
+
+-- Puts the icon where it was left.
 local function placeIcon()
-  local free = GN.db.icon
+  local key = GN.db.iconStyle == "minimap" and "icon" or "bell"
+  local free = GN.db[key]
   if type(free) ~= "table" or type(free.x) ~= "number" or type(free.y) ~= "number" then free = nil end
-  local parent = (free or not Minimap) and UIParent or Minimap
-  icon:SetParent(parent)
+  local onRing = key == "icon" and not free and Minimap
+  icon:SetParent(onRing and Minimap or UIParent)
   icon:SetFrameStrata("MEDIUM")
   icon:SetFrameLevel(8)
   icon:ClearAllPoints()
-  if free then
-    icon:SetPoint("CENTER", UIParent, "BOTTOMLEFT", free.x, free.y)
-  elseif Minimap then
+  if free and type(free.point) == "string" then
+    icon:SetPoint(free.point, UIParent, free.point, free.x, free.y)
+  elseif free then
+    local scale = icon:GetScale()
+    icon:SetPoint("CENTER", UIParent, "BOTTOMLEFT", free.x / scale, free.y / scale)
+  elseif onRing then
     local angle = math.rad(GN.db.minimapAngle)
     local radius = Minimap:GetWidth() / 2 + 5
     icon:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * radius, math.sin(angle) * radius)
   else
-    icon:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    icon:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -260, -40)
   end
 end
 
--- While dragging: near the minimap the icon sticks to its ring, elsewhere it goes where you put it.
+-- While dragging: the minimap button sticks to the ring when near it. The bell goes where you put it.
 local function dragIcon()
   local x, y = GetCursorPosition()
-  if Minimap then
+  if GN.db.iconStyle == "minimap" and Minimap then
     local scale = Minimap:GetEffectiveScale()
     local cx, cy = Minimap:GetCenter()
     local dx, dy = x / scale - cx, y / scale - cy
@@ -498,7 +629,7 @@ local function dragIcon()
     end
   end
   local scale = UIParent:GetEffectiveScale()
-  GN.db.icon = { x = x / scale, y = y / scale }
+  GN.db[GN.db.iconStyle == "minimap" and "icon" or "bell"] = { x = x / scale, y = y / scale }
   placeIcon()
 end
 
@@ -506,6 +637,21 @@ end
 function GN.SetIconShown(shown)
   GN.db.minimap = shown
   if icon then icon:SetShown(shown) end
+end
+
+-- Switches between "bell" and "minimap".
+function GN.SetIconStyle(style)
+  GN.db.iconStyle = style
+  if not icon then return end
+  if tray then tray:Hide() end
+  hovering = false
+  rest()
+  icon:Hide()
+  icon = style == "minimap" and buttons.minimap or buttons.bell
+  placeIcon()
+  rest()
+  icon:SetShown(GN.db.minimap)
+  badge()
 end
 
 -- The addon menu's click handler: left for notifications, right for settings.
@@ -517,45 +663,12 @@ function GrandNotifier_Click(_, button)
   end
 end
 
-GN.On("PLAYER_LOGIN", function()
-  local b = CreateFrame("Button", "GrandNotifierIcon", UIParent)
-  icon = b
-  b:SetSize(31, 31)
+-- What both buttons have: the unread count, clicks, dragging and the tooltip.
+local function finish(b, badgeX, badgeY, hint)
   b:SetClampedToScreen(true)
-  -- Sizes and offsets are those of LibDBIcon, which most addons' minimap buttons use.
-  local modern = AddonCompartmentFrame ~= nil
-  -- One layer of the button, at a size and either centred or offset from the top left.
-  local function layer(drawLayer, texture, size, x, y)
-    local tex = b:CreateTexture(nil, drawLayer)
-    tex:SetTexture(texture)
-    tex:SetSize(size, size)
-    if x then tex:SetPoint("TOPLEFT", x, y) else tex:SetPoint("CENTER") end
-    return tex
-  end
-  local back = "Interface\\Minimap\\UI-Minimap-Background"
-  local image
-  if modern then
-    layer("BACKGROUND", back, 24)
-    image = layer("ARTWORK", "Interface\\Icons\\INV_Misc_Bell_01", 18)
-  else
-    layer("BACKGROUND", back, 20, 7, -5)
-    image = layer("ARTWORK", "Interface\\Icons\\INV_Misc_Bell_01", 17, 7, -6)
-  end
-  image:SetTexCoord(0.05, 0.95, 0.05, 0.95)
-  if b.CreateMaskTexture and image.AddMaskTexture then -- cuts the square item art to a circle
-    local mask = b:CreateMaskTexture()
-    mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-    mask:SetAllPoints(image)
-    image:AddMaskTexture(mask)
-  end
-  local ring = b:CreateTexture(nil, "OVERLAY")
-  ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-  ring:SetSize(modern and 50 or 53, modern and 50 or 53)
-  ring:SetPoint("TOPLEFT")
-  b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
   b.badge = b:CreateTexture(nil, "OVERLAY", nil, 2)
   b.badge:SetSize(13, 13)
-  b.badge:SetPoint("CENTER", b, "TOPRIGHT", -6, -6)
+  b.badge:SetPoint("CENTER", b, "TOPRIGHT", badgeX, badgeY)
   b.badge:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask") -- a white disc
   b.badge:SetVertexColor(0.85, 0.12, 0.10)
   b.count = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -570,15 +683,76 @@ GN.On("PLAYER_LOGIN", function()
   end)
   b:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
   b:SetScript("OnEnter", function(self)
+    hovering = true
+    if not playing then play(SHINE, REST) end
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     GameTooltip:SetText("Grand Notifier", 1, 1, 1)
     GameTooltip:AddLine("Left-click: recent notifications", 0.8, 0.8, 0.8)
     GameTooltip:AddLine("Right-click: settings", 0.8, 0.8, 0.8)
-    GameTooltip:AddLine("Drag: move anywhere. Drop on the minimap to reattach.", 0.8, 0.8, 0.8, true)
+    GameTooltip:AddLine(hint, 0.8, 0.8, 0.8, true)
     GameTooltip:Show()
   end)
-  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  placeIcon()
-  b:SetShown(GN.db.minimap)
-  badge()
+  b:SetScript("OnLeave", function()
+    hovering = false
+    GameTooltip:Hide()
+  end)
+  -- The bell takes the theme's accent colour.
+  b.art:SetTexture(SHINE)
+  setFrame(b.art, REST)
+  GN.OnTheme(function(t)
+    local c = t.accent
+    b.art:SetVertexColor(c[1], c[2], c[3])
+  end)
+  b:Hide()
+end
+
+-- Lists the floating bell in the game's Edit Mode, where it can be moved and resized. One position and
+-- size serve every layout.
+local function editMode(bell)
+  local lib = LibStub and LibStub("LibEditMode", true)
+  if not (lib and EditModeManagerFrame) then return end
+  lib:AddFrame(bell, GN.Guard("edit mode move", function(_, _, point, x, y)
+    GN.db.bell = { point = point, x = x, y = y }
+  end), { point = "TOPRIGHT", x = -260, y = -40 }, "Grand Notifier bell")
+  lib:AddFrameSettings(bell, { {
+    kind = lib.SettingType.Slider, name = "Size", default = 100, minValue = 50, maxValue = 200, valueStep = 5,
+    get = function() return GN.db.bellSize end,
+    set = function(_, value)
+      GN.db.bellSize = value
+      bell:SetScale(value / 100)
+    end,
+  } })
+end
+
+GN.On("PLAYER_LOGIN", function()
+  local bell = CreateFrame("Button", "GrandNotifierBell", UIParent)
+  bell:SetSize(52, 52)
+  bell.art = bell:CreateTexture(nil, "ARTWORK")
+  bell.art:SetAllPoints()
+  finish(bell, -11, -10, "Drag: move it anywhere.")
+  buttons.bell = bell
+  bell:SetScale(GN.db.bellSize / 100)
+  GN.Guard("edit mode", editMode)(bell)
+
+  local b = CreateFrame("Button", "GrandNotifierIcon", UIParent)
+  b:SetSize(31, 31)
+  -- Sizes and offsets are those of LibDBIcon, which most addons' minimap buttons use.
+  local modern = AddonCompartmentFrame ~= nil
+  local back = b:CreateTexture(nil, "BACKGROUND")
+  back:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+  back:SetSize(modern and 24 or 20, modern and 24 or 20)
+  if modern then back:SetPoint("CENTER") else back:SetPoint("TOPLEFT", 7, -5) end
+  b.art = b:CreateTexture(nil, "ARTWORK")
+  b.art:SetSize(27, 27)
+  b.art:SetPoint("CENTER", back)
+  local ring = b:CreateTexture(nil, "OVERLAY")
+  ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+  ring:SetSize(modern and 50 or 53, modern and 50 or 53)
+  ring:SetPoint("TOPLEFT")
+  b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+  finish(b, -6, -6, "Drag: move anywhere. Drop on the minimap to reattach.")
+  buttons.minimap = b
+
+  icon = buttons.bell
+  GN.SetIconStyle(GN.db.iconStyle)
 end)

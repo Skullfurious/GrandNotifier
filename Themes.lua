@@ -100,23 +100,27 @@ end
 
 local function paintText(entry, t)
   local fs, role = entry.fs, entry.role
-  local flags = (role == "plain" or t.outline ~= false) and "OUTLINE" or ""
+  local flags = role == "plain" and "OUTLINE" or "" -- an outline crowds small text on themed plates
   if fs:SetFont(t.font or STANDARD_TEXT_FONT, entry.size, flags) == false then
     fs:SetFont(STANDARD_TEXT_FONT, entry.size, flags)
   end
-  local c = role == "plain" and { 1, 1, 1 } or t[role]
+  local c = role == "plain" and { 1, 1, 1 } or role == "danger" and { 1, 0.38, 0.32 } or t[role]
   fs:SetTextColor(c[1], c[2], c[3])
+  -- A drop shadow instead, except on plain text (outlined) and themes that ask for flat text.
+  fs:SetShadowOffset(1, -1)
+  fs:SetShadowColor(0, 0, 0, (role ~= "plain" and t.outline ~= false) and 1 or 0)
 end
 
 -- One edge of a frame: a line along side that runs reach pixels past both corners and fades out there.
 -- offset moves it outwards, so a wide faint line can sit centred on a thin one. Returns its parts.
 local function hairline(frame, side, thickness, reach, offset, alpha, layer)
   local horizontal = side == "TOP" or side == "BOTTOM"
-  local line = { horizontal = horizontal, alpha = alpha }
+  local line = { horizontal = horizontal, alpha = alpha, frame = frame, side = side }
   for _, part in ipairs({ "mid", "before", "after" }) do
     line[part] = frame:CreateTexture(nil, layer)
   end
   local out = (side == "TOP" or side == "RIGHT") and offset or -offset
+  line.out = out
   if horizontal then
     line.mid:SetPoint(side .. "LEFT", frame, side .. "LEFT", 0, out)
     line.mid:SetPoint(side .. "RIGHT", frame, side .. "RIGHT", 0, out)
@@ -139,7 +143,7 @@ end
 
 -- Gives frame a themed background enclosed in hairlines that fade out past its corners, like the compass
 -- bar's edges. reachX and reachY are how far they run on. corners adds a small L inside each corner, and
--- the top and bottom lines a soft glow. strength scales the lines' opacity. Returns nothing.
+-- the top and bottom lines a soft glow. strength scales the lines' opacity. Returns the plate.
 function GN.Plate(frame, reachX, reachY, corners, strength)
   local p = { lines = {}, corners = {}, strength = strength or 1 }
   p.fill = frame:CreateTexture(nil, "BACKGROUND")
@@ -165,6 +169,28 @@ function GN.Plate(frame, reachX, reachY, corners, strength)
   end
   plates[#plates + 1] = p
   paintPlate(p, GN.Theme())
+  return p
+end
+
+-- Draws a plate's edges out from their middles. progress runs 0-1; the fading ends and corners appear
+-- over the last part.
+function GN.DrawPlate(p, progress)
+  local ends = math.max(0, math.min(1, (progress - 0.7) / 0.3))
+  for _, line in ipairs(p.lines) do
+    local frame, side, out = line.frame, line.side, line.out
+    local length = line.horizontal and frame:GetWidth() or frame:GetHeight()
+    local inset = length * (1 - progress) / 2
+    if line.horizontal then
+      line.mid:SetPoint(side .. "LEFT", frame, side .. "LEFT", inset, out)
+      line.mid:SetPoint(side .. "RIGHT", frame, side .. "RIGHT", -inset, out)
+    else
+      line.mid:SetPoint("TOP" .. side, frame, "TOP" .. side, out, -inset)
+      line.mid:SetPoint("BOTTOM" .. side, frame, "BOTTOM" .. side, out, inset)
+    end
+    line.before:SetAlpha(ends)
+    line.after:SetAlpha(ends)
+  end
+  for _, tex in ipairs(p.corners) do tex:SetAlpha(ends) end
 end
 
 -- A single hairline along the top of frame that fades out reach pixels past each end. Returns nothing.
@@ -181,6 +207,24 @@ function GN.Text(fs, role, size)
   paintText(entry, GN.Theme())
 end
 
+-- Text drawn before a scale change can keep the old letter spacing, so every font is set again. The
+-- size is changed and changed back because setting the same font twice may not redraw it.
+local rescales = 0
+local function rescaled()
+  rescales = rescales + 1
+  local mine = rescales
+  C_Timer.After(0.5, GN.Guard("rescale", function()
+    if mine ~= rescales then return end -- only the last of a burst of events repaints
+    local t = GN.Theme()
+    for _, entry in ipairs(texts) do
+      paintText({ fs = entry.fs, role = entry.role, size = entry.size + 1 }, t)
+      paintText(entry, t)
+    end
+  end))
+end
+GN.On("UI_SCALE_CHANGED", rescaled)
+GN.On("DISPLAY_SIZE_CHANGED", rescaled)
+
 -- Fingerprint of a theme's visual values so ApplyTheme skips full widget repaints when nothing changed.
 local lastThemeSig
 local function themeSig(t)
@@ -188,6 +232,14 @@ local function themeSig(t)
   return string.format("%.3f,%.3f,%.3f|%.3f,%.3f,%.3f|%.3f,%.3f,%.3f|%.3f,%.3f,%.3f|%s|%s|%s",
     bg[1], bg[2], bg[3], ac[1], ac[2], ac[3], tx[1], tx[2], tx[3], ed[1], ed[2], ed[3],
     tostring(t.font or ""), tostring(t.alpha or 0.9), tostring(t.outline ~= false))
+end
+
+local hooks = {}
+
+-- Calls fn with the theme now and after every change of theme.
+function GN.OnTheme(fn)
+  hooks[#hooks + 1] = fn
+  fn(GN.Theme())
 end
 
 -- Repaints everything with the current theme when it changed (or when `force` is true). Returns nothing.
@@ -198,4 +250,5 @@ function GN.ApplyTheme(force)
   lastThemeSig = sig
   for _, p in ipairs(plates) do paintPlate(p, t) end
   for _, entry in ipairs(texts) do paintText(entry, t) end
+  for _, fn in ipairs(hooks) do fn(t) end
 end

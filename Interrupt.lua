@@ -86,30 +86,70 @@ end
 
 local prompt, ticker
 
--- A label frame inside the prompt, so its visibility can be set on its own.
+-- A label frame inside the prompt, so its visibility can be set on its own. It holds the heading, a note
+-- and, on the right, the icon of the spell to press.
 local function label(parent)
   local f = CreateFrame("Frame", nil, parent)
-  f:SetPoint("TOPLEFT", parent, "TOPLEFT", 40, -3)
-  f:SetSize(216, 34)
+  f:SetPoint("TOPLEFT", parent, "TOPLEFT", 44, -5)
+  f:SetSize(212, 30)
   f.head = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  GN.Text(f.head, "accent", 16)
+  GN.Text(f.head, "accent", 15)
   f.head:SetPoint("TOPLEFT")
-  f.head:SetWidth(216)
+  f.head:SetWidth(212)
   f.head:SetJustifyH("LEFT")
   f.head:SetWordWrap(false)
   f.note = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   f.note:SetPoint("BOTTOMLEFT")
   GN.Text(f.note, "text", 10)
+  f.icon = f:CreateTexture(nil, "ARTWORK")
+  f.icon:SetSize(32, 32)
+  f.icon:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -4, -4)
+  f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   return f
 end
 
 -- The prompt frame, created on first use.
 local function build()
   if prompt then return prompt end
-  local anchor = GN.Anchor("prompt", 260, 58, "kick / stun prompt")
-  prompt = CreateFrame("Frame", nil, anchor)
-  prompt:SetAllPoints(anchor)
+  local anchor = GN.Anchor("prompt", 300, 58, "kick / stun prompt")
+  -- The fade-in runs on a holder, since the prompt's own opacity can carry a hidden answer.
+  local holder = CreateFrame("Frame", nil, anchor)
+  holder:SetAllPoints(anchor)
+  prompt = CreateFrame("Frame", nil, holder)
+  prompt:SetAllPoints(holder)
+  pcall(function()
+    prompt.fade = holder:CreateAnimationGroup()
+    local alpha = prompt.fade:CreateAnimation("Alpha")
+    alpha:SetFromAlpha(0)
+    alpha:SetToAlpha(1)
+    alpha:SetDuration(0.12)
+  end)
   GN.Plate(prompt, 18, 8) -- no corner pieces: the icon and cast bar fill the corners
+  local wash = prompt:CreateTexture(nil, "BORDER") -- red, like the cast banner
+  wash:SetAllPoints()
+  wash:SetColorTexture(0.8, 0.08, 0.05, 0.35)
+  -- The banner's flash, for casts aimed at you. It shares the prompt's level so the icons stay on top.
+  prompt.glow = CreateFrame("Frame", nil, prompt)
+  prompt.glow:SetAllPoints()
+  prompt.glow:SetFrameLevel(prompt:GetFrameLevel())
+  local glow = prompt.glow:CreateTexture(nil, "BORDER", nil, 1)
+  glow:SetAllPoints()
+  glow:SetColorTexture(0.9, 0.1, 0.05, 0.4)
+  pcall(function()
+    local pulse = glow:CreateAnimationGroup()
+    local fade = pulse:CreateAnimation("Alpha")
+    fade:SetFromAlpha(1)
+    fade:SetToAlpha(0)
+    fade:SetDuration(0.45)
+    pulse:SetLooping("BOUNCE")
+    pulse:Play()
+  end)
+  prompt.tag = CreateFrame("Frame", nil, prompt)
+  prompt.tag:SetAllPoints()
+  local tag = prompt.tag:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  GN.Text(tag, "plain", 11)
+  tag:SetPoint("CENTER", prompt, "BOTTOM", 0, 11) -- over the cast bar
+  tag:SetText("CAST ON YOU")
   prompt.icon = prompt:CreateTexture(nil, "ARTWORK")
   prompt.icon:SetSize(32, 32)
   prompt.icon:SetPoint("TOPLEFT", 4, -4)
@@ -119,11 +159,7 @@ local function build()
   prompt.bar:SetPoint("BOTTOMLEFT", 4, 4)
   prompt.bar:SetPoint("BOTTOMRIGHT", -4, 4)
   prompt.bar:SetHeight(14)
-  prompt.spell = prompt.bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  prompt.spell:SetPoint("CENTER")
-  GN.Text(prompt.spell, "text", 11)
-  prompt.spell:SetWidth(240)
-  prompt.spell:SetWordWrap(false)
+  prompt.tag:SetFrameLevel(prompt.bar:GetFrameLevel() + 2)
   prompt:Hide()
   return prompt
 end
@@ -146,13 +182,32 @@ end
 
 local shownUnit, sounded, stale = nil, {}, true
 
--- Fills one label, or hides it when there is no spell for it.
-local function paint(f, verb, spell, note)
+-- Fills one label, or hides it when there is no spell for it. castName, which may be hidden, is what you
+-- are stopping.
+local function paint(f, verb, spell, note, castName)
   if not spell then f:Hide() return end
-  f.head:SetText(verb .. ": " .. spell.name)
+  -- The client formats the text itself, which a hidden name allows.
+  if not pcall(f.head.SetFormattedText, f.head, "%s: %s", verb, castName) then f.head:SetText(verb) end
+  f.icon:SetTexture(GN.Call(C_Spell and C_Spell.GetSpellTexture, spell.id))
   f.note:SetText(note or "")
   f:SetAlpha(1)
   f:Show()
+end
+
+-- Shows the "cast on you" tag when the cast is aimed at you. The answer may be hidden.
+local function markAimed(p, unit)
+  p.tag:SetAlpha(0)
+  p.glow:SetAlpha(0)
+  if not (PlayerIsSpellTarget and GN.Enabled("aimed")) then return end
+  local ok, aimed = pcall(PlayerIsSpellTarget, unit)
+  if not ok then return end
+  if GN.Secret(aimed) then
+    pcall(p.tag.SetAlphaFromBoolean, p.tag, aimed, 1, 0)
+    pcall(p.glow.SetAlphaFromBoolean, p.glow, aimed, 1, 0)
+  elseif aimed then
+    p.tag:SetAlpha(1)
+    p.glow:SetAlpha(1)
+  end
 end
 
 -- Draws the prompt for one casting unit. Returns false when you have nothing to answer the cast with.
@@ -165,8 +220,8 @@ local function show(unit, cast)
   if not (kick or stun) then return false end
 
   local p = build()
-  paint(p.kick, "KICK", kick, kickNote)
-  paint(p.stun, "STUN", stun, stunNote)
+  paint(p.kick, "KICK", kick, kickNote, cast.name)
+  paint(p.stun, "STUN", stun, stunNote, cast.name)
   p:SetAlpha(1)
   if hidden and kick then
     -- One of the two labels ends up visible: KICK when the cast can be interrupted, STUN when not.
@@ -184,14 +239,16 @@ local function show(unit, cast)
     stale, shownUnit = false, unit
     tint()
     p.icon:SetTexture(cast.icon)
-    p.spell:SetText(cast.name)
     local duration = GN.Call(cast.channel and UnitChannelDuration or UnitCastingDuration, unit)
     if duration and Enum.StatusBarInterpolation and Enum.StatusBarTimerDirection then
       pcall(p.bar.SetTimerDuration, p.bar, duration, Enum.StatusBarInterpolation.Immediate,
         cast.channel and Enum.StatusBarTimerDirection.RemainingTime or Enum.StatusBarTimerDirection.ElapsedTime)
     end
   end
+  markAimed(p, unit)
+  if p.fade and not p:IsShown() then p.fade:Play() end
   p:Show()
+  if GN.Config("interrupt").screen then GN.CoverCast(unit, cast.locked, hidden and kick and not stun) end
   return true
 end
 
@@ -222,6 +279,7 @@ local function evaluate()
     prompt:Hide()
     shownUnit = nil
   end
+  if not shown then GN.CoverCast(nil) end
   if casting and not ticker then
     ticker = C_Timer.NewTicker(0.1, GN.Guard("interrupt timer", evaluate))
   elseif not casting and ticker then
@@ -238,6 +296,8 @@ local function onCast(unit, isNew)
   evaluate()
 end
 
+local testAimed = false -- Test alternates between a cast at you and one at someone else
+
 GN.Define({
   key = "interrupt", category = "combat", title = "Kick / stun a cast",
   help = "Your target or focus is casting and you have an interrupt or stun ready. Creatures immune to stuns cannot be detected, and the sound also plays on casts that cannot be kicked.",
@@ -245,17 +305,23 @@ GN.Define({
   test = function()
     local p = build()
     tint()
-    paint(p.kick, "KICK", { name = "Pummel" })
+    paint(p.kick, "KICK", { id = 6552 }, nil, "Frostbolt") -- 6552 is Pummel
     p.stun:Hide()
     p.icon:SetTexture("Interface\\Icons\\Spell_Frost_FrostBolt02")
-    p.spell:SetText("Frostbolt")
     p.bar:SetMinMaxValues(0, 1)
     p.bar:SetValue(0.6)
     p:SetAlpha(1)
+    testAimed = not testAimed
+    p.tag:SetAlpha(testAimed and 1 or 0)
+    p.glow:SetAlpha(testAimed and 1 or 0)
+    if p.fade then p.fade:Play() end
     p:Show()
     stale = true
     GN.Effects("interrupt")
-    C_Timer.After(3, function() p:Hide() end)
+    local mine = testAimed
+    C_Timer.After(3, function()
+      if mine == testAimed then p:Hide() end
+    end)
   end,
 })
 

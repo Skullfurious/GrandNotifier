@@ -18,8 +18,19 @@ local function check(unit)
   if not GN.Enabled(key) then return end
 
   local onMe = GN.Call(UnitIsUnit, unit .. "target", "player")
-  if GN.Secret(onMe) then return end
-  if not onMe then watching[unit] = nil return end
+  local hidden = GN.Secret(onMe)
+  if hidden then onMe = false end
+  -- A creature's target can be hidden or unset while it is already after you, so its threat on you is
+  -- asked as well. 2 and 3 mean you are what it is attacking.
+  if not onMe and not isPlayer then
+    local status = GN.Call(UnitThreatSituation, "player", unit)
+    if GN.Secret(status) then return end
+    onMe = type(status) == "number" and status >= 2
+  end
+  if not onMe then
+    if not hidden then watching[unit] = nil end
+    return
+  end
   if watching[unit] then return end
   watching[unit] = true
   local now = GetTime()
@@ -36,7 +47,7 @@ GN.Define({
 })
 GN.Define({
   key = "targetedNPC", category = "combat", title = "Enemy creature targeting you",
-  help = "The same for creatures. Noisy while questing, so it starts switched off.",
+  help = "The same for creatures, and also needs enemy nameplates switched on. Noisy while questing, so it starts switched off.",
   on = false, sound = "ping", chat = false, flash = false,
   test = function() GN.Notify("targetedNPC", "Defias Bandit", nil, true) end,
 })
@@ -52,42 +63,137 @@ scanner:SetScript("OnUpdate", GN.Guard("targeting", function(_, elapsed)
   for unit in pairs(plates) do check(unit) end
 end))
 
+-- "/gnot targets" prints what the client tells an addon about each enemy nameplate.
+function GN.ReportTargets()
+  local function show(v)
+    if GN.Secret(v) then return "hidden" end
+    return tostring(v)
+  end
+  local n = 0
+  for unit in pairs(plates) do
+    n = n + 1
+    print(string.format("Grand Notifier: %s attackable=%s player=%s targetsYou=%s threat=%s", unit,
+      show((GN.Call(UnitCanAttack, "player", unit))), show((GN.Call(UnitIsPlayer, unit))),
+      show((GN.Call(UnitIsUnit, unit .. "target", "player"))), show((GN.Call(UnitThreatSituation, "player", unit)))))
+  end
+  print("Grand Notifier: " .. n .. " nameplates. Creature alert is " .. (GN.Enabled("targetedNPC") and "on." or "off."))
+end
+
 -- Casts aimed at you -------------------------------------------------------
 -- The client's answer to "is this cast aimed at the player" is hidden from addons, but a widget can turn
 -- it into visibility. Each enemy gets its own banner at the same spot: the ones not aimed at you are
 -- fully transparent, so no sound or chat line can depend on the answer.
 
 local banners = {}
+local SCALES = { Small = 0.85, Medium = 1, Large = 1.25 }
+
+-- Applies the banner settings: its size, and whether the spell icon and caster name show.
+local function style(b)
+  local cfg = GN.Config("aimed")
+  b:SetScale(SCALES[cfg.size] or 1)
+  b.icon:SetShown(cfg.icon)
+  b.border:SetShown(cfg.icon)
+  b.caster:SetShown(cfg.caster)
+  local x = cfg.icon and 62 or 14
+  for _, row in ipairs({ { b.head, -8 }, { b.spell, -23 }, { b.caster, -8 } }) do
+    row[1]:ClearAllPoints()
+    if row[1] == b.caster then
+      row[1]:SetPoint("TOPRIGHT", b, "TOPRIGHT", -12, row[2])
+    else
+      row[1]:SetPoint("TOPLEFT", b, "TOPLEFT", x, row[2])
+    end
+  end
+  b.spell:SetWidth(320 - x - 12)
+end
 
 -- The banner for one nameplate, created on first use.
 local function banner(unit)
   local b = banners[unit]
   if b then return b end
-  local anchor = GN.Anchor("aimed", 300, 40, "cast on you")
-  b = CreateFrame("Frame", nil, anchor)
-  b:SetAllPoints(anchor)
-  local bg = b:CreateTexture(nil, "BACKGROUND")
-  bg:SetAllPoints(b)
-  bg:SetColorTexture(0.55, 0.05, 0.05, 0.92)
-  local head = b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  head:SetPoint("TOP", b, "TOP", 0, -4)
-  GN.Text(head, "plain", 16)
-  head:SetText("CAST ON YOU")
-  b.spell = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  b.spell:SetPoint("BOTTOM", b, "BOTTOM", 0, 4)
-  GN.Text(b.spell, "plain", 11)
-  b.spell:SetWidth(290)
-  b.spell:SetWordWrap(false)
+  local anchor = GN.Anchor("aimed", 320, 56, "cast on you")
+  local holder = CreateFrame("Frame", nil, anchor)
+  holder:SetAllPoints(anchor)
+  b = CreateFrame("Frame", nil, holder)
+  b.holder = holder
+  b:SetSize(320, 56)
+  b:SetPoint("CENTER", anchor)
+  GN.Plate(b, 18, 8, true)
+  -- A red wash that pulses. It is a child, so the hidden aimed-at-you answer still controls the banner.
+  local glow = b:CreateTexture(nil, "BORDER")
+  glow:SetAllPoints(b)
+  glow:SetColorTexture(0.8, 0.08, 0.05, 0.35)
+  pcall(function()
+    local pulse = glow:CreateAnimationGroup()
+    local fade = pulse:CreateAnimation("Alpha")
+    fade:SetFromAlpha(1)
+    fade:SetToAlpha(0.3)
+    fade:SetDuration(0.45)
+    pulse:SetLooping("BOUNCE")
+    pulse:Play()
+  end)
+  b.border = b:CreateTexture(nil, "ARTWORK")
+  b.border:SetPoint("LEFT", 9, 0)
+  b.border:SetSize(44, 44)
+  b.border:SetColorTexture(0.9, 0.15, 0.1, 1)
+  b.icon = b:CreateTexture(nil, "OVERLAY")
+  b.icon:SetPoint("CENTER", b.border)
+  b.icon:SetSize(40, 40)
+  b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  -- One line of banner text: hidden values may be shown, never measured.
+  local function text(role, size, width, justify)
+    local fs = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    GN.Text(fs, role, size)
+    fs:SetWidth(width)
+    fs:SetJustifyH(justify)
+    fs:SetWordWrap(false)
+    return fs
+  end
+  b.head = text("danger", 11, 110, "LEFT")
+  b.head:SetText("CAST ON YOU")
+  b.spell = text("text", 18, 246, "LEFT")
+  b.caster = text("accent", 11, 130, "RIGHT")
   b:Hide()
   banners[unit] = b
   return b
+end
+
+-- Fills the banner. name, texture and caster may be hidden values.
+local function fillBanner(b, name, texture, caster)
+  style(b)
+  b.spell:SetText("")
+  b.caster:SetText("")
+  b.icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
+  if GN.Secret(name) or name ~= nil then b.spell:SetText(name) end
+  if GN.Secret(caster) or caster ~= nil then b.caster:SetText(caster) end
+  if GN.Secret(texture) or texture ~= nil then pcall(b.icon.SetTexture, b.icon, texture) end
+end
+
+local coverUnit, coverLocked, coverPartial -- the cast the kick prompt is showing, if any
+
+-- Fades the banner of nameplate unit while the kick prompt shows the same cast.
+local function cover(unit, b)
+  local same = coverUnit and GN.Yes(GN.Call(UnitIsUnit, unit, coverUnit))
+  if not same then
+    b.holder:SetAlpha(1)
+  elseif coverPartial then
+    -- The prompt is invisible when the cast cannot be interrupted, so the banner shows exactly then.
+    if not pcall(b.holder.SetAlphaFromBoolean, b.holder, coverLocked, 1, 0) then b.holder:SetAlpha(1) end
+  else
+    b.holder:SetAlpha(0)
+  end
+end
+
+-- Told by the kick prompt which unit it shows, or nil. partial: it hides itself if locked is true.
+function GN.CoverCast(unit, locked, partial)
+  coverUnit, coverLocked, coverPartial = unit, locked, partial
+  for plate, b in pairs(banners) do cover(plate, b) end
 end
 
 -- Shows the banner for an enemy cast that has just started.
 local function onCastStart(unit, channel)
   if GN.Secret(unit) or not plates[unit] or not GN.Enabled("aimed") or not GN.Config("aimed").screen then return end
   if not PlayerIsSpellTarget or not GN.Yes(GN.Call(UnitCanAttack, "player", unit)) then return end
-  local name = GN.Call(channel and UnitChannelInfo or UnitCastingInfo, unit)
+  local name, _, texture = GN.Call(channel and UnitChannelInfo or UnitCastingInfo, unit)
   local ok, aimed = pcall(PlayerIsSpellTarget, unit)
   if not ok then return end
   local b = banner(unit)
@@ -100,8 +206,8 @@ local function onCastStart(unit, channel)
   else
     return
   end
-  b.spell:SetText("")
-  if GN.Secret(name) or name ~= nil then b.spell:SetText(name) end
+  fillBanner(b, name, texture, (GN.Call(UnitName, unit)))
+  cover(unit, b)
   b:Show()
 end
 
@@ -114,9 +220,11 @@ GN.Define({
   key = "aimed", category = "combat", title = "Cast aimed at you",
   help = "A banner while an enemy with a nameplate casts at you. The client hides the answer from addons, so sound, chat and flash may never fire.",
   on = true, sound = "none", chat = false, flash = false,
+  extra = { size = "Medium", icon = true, caster = true },
   test = function()
     local b = banner("test")
-    b.spell:SetText("Frostbolt")
+    fillBanner(b, "Frostbolt", "Interface\\Icons\\Spell_Frost_FrostBolt02", "Defias Mage")
+    GN.Effects("aimed")
     b:SetAlpha(1)
     b:Show()
     C_Timer.After(3, function() b:Hide() end)

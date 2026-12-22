@@ -2,7 +2,9 @@ local _, GN = ...
 
 -- Sounds, the on-screen alert stack, movable anchors and GN.Notify.
 
--- kit is the client's SOUNDKIT name; id is used when the client has no such name.
+-- kit is the client's SOUNDKIT name; id is used when the client has no such name. For your own sound, add
+-- a line with file instead (.ogg or .mp3), for example:
+--   { key = "chime", name = "Chime", file = "Interface\\AddOns\\GrandNotifier\\Sounds\\chime.ogg" },
 GN.SOUNDS = {
   { key = "none", name = "Silent" },
   { key = "tell", name = "Whisper", kit = "TELL_MESSAGE", id = 3081 },
@@ -41,7 +43,9 @@ end
 -- Plays a sound key on the Master channel, so it is heard with effects turned down. Returns nothing.
 function GN.Sound(key)
   local s = soundByKey[key]
-  if not s or not s.id then return end
+  if not s then return end
+  if s.file then GN.Call(PlaySoundFile, s.file, "Master") return end
+  if not s.id then return end
   GN.Call(PlaySound, SOUNDKIT and s.kit and SOUNDKIT[s.kit] or s.id, "Master")
 end
 
@@ -95,8 +99,8 @@ end
 function GN.SetUnlocked(flag)
   unlocked = flag and true or false
   GN.Anchor("toast", 360, 72, "alerts")
-  GN.Anchor("prompt", 260, 58, "kick / stun prompt")
-  GN.Anchor("aimed", 300, 40, "cast on you")
+  GN.Anchor("prompt", 300, 58, "kick / stun prompt")
+  GN.Anchor("aimed", 320, 56, "cast on you")
   for _, a in pairs(anchors) do a.handle:SetShown(unlocked) end
   return unlocked
 end
@@ -203,15 +207,8 @@ local function line(parent, role, size, y)
   return fs
 end
 
--- A free alert frame, or the oldest one when all are in use.
-local function obtain()
-  local oldest
-  for _, t in ipairs(toasts) do
-    if not t:IsShown() then return t end
-    if not oldest or t.order < oldest.order then oldest = t end
-  end
-  if #toasts >= MAX_TOASTS then return oldest end
-
+-- Builds one alert frame.
+local function create()
   local t = CreateFrame("Frame", nil, UIParent)
   t:SetSize(360, 72)
   t:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -238,15 +235,70 @@ local function obtain()
     end
   end)
   t:Hide()
+  return t
+end
+
+-- A free alert frame, or the oldest one when all are in use.
+local function obtain()
+  local oldest
+  for _, t in ipairs(toasts) do
+    if not t:IsShown() then return t end
+    if not oldest or t.order < oldest.order then oldest = t end
+  end
+  if #toasts >= MAX_TOASTS then return oldest end
+  local t = create()
   toasts[#toasts + 1] = t
   return t
 end
 
+local sample -- the one theme preview, kept out of the alert stack
+local ROOM = 390 -- width it needs beside the settings, line ends included
+
+-- Shows the theme preview beside host, the settings controls, so it never covers the theme buttons.
+-- With no room at either side it sits over the lower part of the list.
+function GN.Preview(theme, host)
+  GN.ApplyTheme()
+  sample = sample or create()
+  local t = sample
+  t:SetParent(host) -- closes along with the settings
+  t:SetFrameStrata("FULLSCREEN_DIALOG")
+  t:ClearAllPoints()
+  local left, right = host:GetLeft(), host:GetRight()
+  if right and UIParent:GetWidth() - right >= ROOM then
+    t:SetPoint("TOPLEFT", host, "TOPRIGHT", 26, 0)
+  elseif left and left >= ROOM then
+    t:SetPoint("TOPRIGHT", host, "TOPLEFT", -26, 0)
+  else
+    t:SetPoint("BOTTOM", host, "BOTTOM", 0, 56)
+  end
+  for _, c in ipairs(GN.CATEGORIES) do
+    if c.key == "social" then
+      t.frame:SetColorTexture(c.color[1], c.color[2], c.color[3], 1)
+      t.icon:SetTexture(c.icon)
+    end
+  end
+  t.title:SetText("Whisper")
+  t.who:SetText("Theme preview")
+  t.text:SetText(theme)
+  t.left = GN.db.duration
+  t:SetAlpha(1)
+  t:Show()
+end
+
 local order = 0
+
+-- Counts another of group in the tray only: no alert, sound or chat line.
+function GN.Repeat(key, who, text, group)
+  local def = GN.byKey[key]
+  if not (def and GN.Record and GN.Enabled(key)) then return end
+  for _, c in ipairs(GN.CATEGORIES) do
+    if c.key == def.category then return GN.Record(key, who, text, c.icon, group) end
+  end
+end
 
 -- Raises the notification key. who and text are optional and may be hidden values: they are only handed
 -- to text widgets. force shows it even when switched off (the Test button). quiet shows the alert alone,
--- with no sound, chat line or flash (the theme preview). icon replaces the category's icon. group is a
+-- with no tray entry, sound, chat line or flash. icon replaces the category's icon. group is a
 -- string: alerts with the same group are one, which counts up and moves to the newest place. Returns true
 -- when raised.
 function GN.Notify(key, who, text, force, quiet, icon, group)
