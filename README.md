@@ -10,7 +10,8 @@ Grand Notifier keeps you on top of combat interrupts, incoming casts, whispers, 
 
 - **Movable Bell & Swipeable History Tray** — Left-click the bell to inspect the last 50 notifications grouped by day (with an unread counter); swipe or flick any card left/right past 150 px to dismiss it, with one-click **Undo** and **Clear all**. Drag the bell anywhere on screen, or drop it back onto the minimap to reattach.
 - **Smart Whisper Grouping & Dialog Avoidance** — Repeated whispers from the same player collapse into a single live card showing the latest message and count. On-screen banners automatically shift clear of group invite, ready check, and queue popups.
-- **Per-Alert Customization** — Every alert has its own enable toggle, **Test** button, screen banner, chat output, taskbar flash, and sound picker (with instant preview on selection).
+- **Per-Alert Customization** — Every alert has its own enable toggle, **Test** button, place (center stack, side stack or tray only), chat output, taskbar flash, volume, and searchable sound picker (with instant preview on selection).
+- **Accept and Decline Buttons** — Invites, summons, resurrections, duels, ready checks and battlegrounds can be answered on the alert. The buttons press the ones in the game's own window and are hidden in combat.
 - **Auction & Alt-Mail Awareness** — Remembers posted auction prices, alerts when an auction sells, and tracks letters sent between your own characters on the same account so the recipient sees sender and contents at login.
 - **Grand Compass HUD Theme Sync** — Defaults to **Match compass**, automatically inheriting **Grand Compass HUD**'s active hairline border color, palette, and font (while keeping the critical *Cast aimed at you* banner unmistakably red).
 
@@ -22,10 +23,10 @@ Grand Notifier keeps you on top of combat interrupts, incoming casts, whispers, 
 |---|---|
 | **Combat** | Kick / stun a cast, cast aimed at you, enemy player or creature targeting you |
 | **PvP** | Battleground ready, match starting, duel request, PvP flag enabled |
-| **Messages** | Whisper, your name mentioned in chat, new mail |
+| **Messages** | Whisper, your name mentioned in chat, new mail, friend or guild member online or offline (off by default) |
 | **Auction House** | Sold, won, outbid, expired |
-| **Group** | Ready check, group invite, guild invite, summon, resurrection |
-| **Character** | Gear below 25% durability, two or fewer free bag slots |
+| **Group** | Ready check, group invite, guild invite, summon, resurrection, group listing applicants, invitations and declines, possible ninja loot |
+| **Character** | Gear below 25% durability, two or fewer free bag slots, marked away, about to be logged out, low breath, fatigue |
 
 ---
 
@@ -33,7 +34,7 @@ Grand Notifier keeps you on top of combat interrupts, incoming casts, whispers, 
 
 1. Copy `GrandNotifier` into `World of Warcraft\_forever_\Interface\AddOns\` and restart the game client.
 2. Enable **Grand Notifier** on the character select screen's AddOns list.
-3. Open settings via `Esc > Options > AddOns > Grand Notifier`, by **right-clicking the bell**, or via the Addon Compartment menu. Use **Move Alerts** in Options to drag the three alert regions anywhere on screen.
+3. Open settings via `Esc > Options > AddOns > Grand Notifier`, by **right-clicking the bell**, or via the Addon Compartment menu. Use **Move Alerts** in Options to drag the four alert regions anywhere on screen.
 
 ---
 
@@ -44,6 +45,8 @@ World of Warcraft Forever shields select combat and instance values from addons;
 - **Kick / Stun:** Uninterruptible flags are hidden by the client; the `KICK` label hides automatically while audio cues still play. Watches target and focus only; stun immunity is not detected.
 - **Cast Aimed at You:** Displays as a screen banner when target identity is hidden.
 - **Targeting:** Requires enemy nameplates and is disabled inside instances.
+- **Group listings:** The game only lets its own window invite an applicant, so that alert has no buttons.
+- **Possible ninja loot:** A guess from class rules. Weapon rules start from Classic and may miss changes made in Forever.
 - **Instances & PvP Matches:** Chat text is hidden by the client, so name-mention detection pauses (whispers continue to alert normally).
 
 ---
@@ -56,6 +59,8 @@ World of Warcraft Forever shields select combat and instance values from addons;
 | `Themes.lua` | Color palettes and Grand Compass HUD theme sync |
 | `Alerts.lua` | Sound playback, alert stacking, movable display regions |
 | `Events.lua` | Messages, auctions, PvP, group, and character hooks |
+| `Loot.lua` | Possible ninja loot: class rules and reasons |
+| `Buttons.lua` | Accept and decline buttons on alerts |
 | `Targeting.lua` | Enemy targeting and incoming-cast detection |
 | `Interrupt.lua` | Kick / stun prompt logic |
 | `Libs/` | LibStub and LibEditMode (unmodified, licence included) |

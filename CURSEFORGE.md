@@ -17,12 +17,16 @@ Whispers, sales, ready checks and incoming casts are easy to lose in a busy chat
 |---|---|
 | Combat | A cast you can kick or stun, a cast aimed at you, an enemy player or creature targeting you |
 | PvP | Battleground ready, match starting, duel request, PvP flag turned on |
-| Messages | Whisper, your name in chat, new mail |
+| Messages | Whisper, your name in chat, new mail, friends and guild members online or offline (off by default) |
 | Auction House | Sold, won, outbid, expired |
-| Group | Ready check, group invite, guild invite, summon, resurrection |
-| Character | Gear below 25% durability, two or fewer free bag slots |
+| Group | Ready check, group invite, guild invite, summon, resurrection, applicants to your group listing, answers to your applications, possible ninja loot |
+| Character | Gear below 25% durability, two or fewer free bag slots, marked away, about to be logged out, low breath, fatigue |
 
 Auction sales are announced when the item sells. While mail is already waiting, further mail and sales only make a soft sound and go to the tray. Letters sent between your own characters are noted for the one receiving them.
+
+Invites, summons, resurrections, duels, ready checks and battlegrounds have accept and decline buttons on the alert. They are hidden in combat, when the game does not allow them.
+
+**Possible ninja loot** tells you, and only you, when someone wins with Need on gear their class cannot use or rarely wants, and says why. It is a guess from class rules, so give people a chance to explain.
 
 ## In combat
 
@@ -31,7 +35,7 @@ Auction sales are announced when the item sells. While mail is already waiting, 
 
 ## Make it yours
 
-Each alert can be turned off, and each has its own screen banner, chat line, sound and taskbar flash settings, with a **Test** button. **Move Alerts** lets you drag the alert areas where you want them. If you use Grand Compass HUD, Grand Notifier can match its colors and font. It also works on its own.
+Each alert can be turned off, and each has its own sound, volume, chat line and taskbar flash, with a **Test** button. Show it in the center of the screen, in a smaller stack at the side, or only in the tray. **Move Alerts** lets you drag the alert areas where you want them, and sliders set how see-through the alerts and the tray are. If you use Grand Compass HUD, Grand Notifier can match its colors and font. It also works on its own.
 
 Open the settings with a right-click on the bell, or through `Esc > Options > AddOns > Grand Notifier`.
 
@@ -43,6 +47,7 @@ Forever hides some combat information from addons. These limits follow from that
 - The kick sound can play on a cast that cannot be kicked. The **KICK** label stays hidden for those.
 - The sound, chat line and flash for **cast aimed at you** may never fire. The banner is the part to rely on.
 - Targeting alerts need enemy nameplates switched on and do not work inside instances.
+- Applicants to your group listing cannot be invited from the alert.
 - Name mentions pause inside instances and PvP matches. Whispers still alert.
 
 ## Status
