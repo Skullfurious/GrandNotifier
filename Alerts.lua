@@ -58,7 +58,8 @@ function GN.Effects(key)
   if cfg.flash then GN.Call(FlashClientIcon) end
 end
 
-local DEFAULT_POS = { toast = { "TOP", 0, -160 }, prompt = { "CENTER", 0, 140 }, aimed = { "CENTER", 0, 210 } }
+local DEFAULT_POS = { toast = { "TOP", 0, -160 }, prompt = { "CENTER", 0, 140 }, aimed = { "CENTER", 0, 210 },
+  side = { "BOTTOMRIGHT", -40, 230 } }
 local anchors, unlocked = {}, false
 
 -- The movable frame other alerts hang from. Returns it, creating it on first use.
@@ -99,6 +100,7 @@ end
 function GN.SetUnlocked(flag)
   unlocked = flag and true or false
   GN.Anchor("toast", 360, 72, "alerts")
+  GN.Anchor("side", 306, 61, "side alerts")
   GN.Anchor("prompt", 300, 58, "kick / stun prompt")
   GN.Anchor("aimed", 320, 56, "cast on you")
   for _, a in pairs(anchors) do a.handle:SetShown(unlocked) end
@@ -110,9 +112,15 @@ function GN.Unlocked()
   return unlocked
 end
 
-local MAX_TOASTS = 4
 local toasts = {}
 
+-- The two places alerts stack up in. Side alerts are drawn smaller.
+local AREAS = {
+  center = { anchor = "toast", scale = 1, label = "alerts" },
+  side = { anchor = "side", scale = 0.85, label = "side alerts" },
+}
+
+local WIDTH, HEIGHT = 360, 72
 local PITCH, CLEAR = 92, 12 -- space for each alert with the hairlines that run past it; gap kept from a window
 
 -- The game's windows that ask you something, which the alerts must not cover: the group invite and other
@@ -142,13 +150,10 @@ local function questions()
   return found
 end
 
--- How far to move a stack of count alerts up or down so it clears every question window: 0 when it
--- already does. It goes below a window, or above it when there is no room below.
-local function dodge(anchor, count)
-  local left, top = anchor:GetLeft(), anchor:GetTop()
-  if not (number(left) and number(top)) or count == 0 then return 0 end
-  local width, height, dy = 360, count * PITCH - 20, 0
-  local windows = questions()
+-- How far to move a stack up or down so it clears every question window: 0 when it already does. It goes
+-- below a window, or above it when there is no room below.
+local function dodge(left, top, width, height)
+  local dy, windows = 0, questions()
   for _ = 0, #windows do
     local moved = false
     for _, r in ipairs(windows) do
@@ -163,37 +168,57 @@ local function dodge(anchor, count)
   return dy
 end
 
-local shifted = 0 -- the offset the stack was last laid out with
-
--- The visible alerts, oldest first.
-local function visibleToasts()
+-- The visible alerts of one area, oldest first.
+local function visibleToasts(area)
   local visible = {}
   for _, t in ipairs(toasts) do
-    if t:IsShown() then visible[#visible + 1] = t end
+    if t:IsShown() and t.area == area then visible[#visible + 1] = t end
   end
   table.sort(visible, function(a, b) return a.order < b.order end)
   return visible
 end
 
--- Moves the visible alerts into a stack, oldest at the top, clear of any question window. Returns nothing.
+-- Where a stack of count alerts starts: the distance of its top above its anchor's, the anchor, and true
+-- when the stack grows upwards, which it does from the lower half of the screen.
+local function stackStart(area, count)
+  local a = AREAS[area]
+  local anchor = GN.Anchor(a.anchor, WIDTH * a.scale, HEIGHT * a.scale, a.label)
+  local left, top = anchor:GetLeft(), anchor:GetTop()
+  if not (number(left) and number(top)) or count == 0 then return 0, anchor, false end
+  local run = (count - 1) * PITCH * a.scale
+  local up = top < UIParent:GetHeight() / 2
+  local start = up and run or 0
+  return start + dodge(left, top + start, WIDTH * a.scale, run + HEIGHT * a.scale), anchor, up
+end
+
+-- Moves the visible alerts into their stacks, clear of any question window. The oldest stays nearest the
+-- anchor. Returns nothing.
 local function layout()
-  local visible = visibleToasts()
-  local anchor = GN.Anchor("toast", 360, 72, "alerts")
-  shifted = dodge(anchor, #visible)
-  for i, t in ipairs(visible) do
-    t:ClearAllPoints()
-    t:SetPoint("TOP", anchor, "TOP", 0, shifted - (i - 1) * PITCH)
+  for name, a in pairs(AREAS) do
+    local visible = visibleToasts(name)
+    local start, anchor, up = stackStart(name, #visible)
+    a.start = start
+    for i, t in ipairs(visible) do
+      local row = up and #visible - i or i - 1
+      t:ClearAllPoints()
+      t:SetScale(a.scale)
+      t:SetPoint("TOP", anchor, "TOP", 0, start / a.scale - row * PITCH)
+    end
   end
 end
 
--- A window can open or close while alerts are showing, so the stack is checked four times a second.
+-- A window can open or close while alerts are showing, so the stacks are checked four times a second.
 local watcher, waited = CreateFrame("Frame"), 0
 watcher:SetScript("OnUpdate", GN.Guard("alert stack", function(_, elapsed)
   waited = waited + elapsed
   if waited < 0.25 then return end
   waited = 0
-  local visible = visibleToasts()
-  if #visible > 0 and math.abs(dodge(GN.Anchor("toast", 360, 72, "alerts"), #visible) - shifted) > 1 then layout() end
+  local moved = false
+  for name, a in pairs(AREAS) do
+    local count = #visibleToasts(name)
+    if count > 0 and math.abs(stackStart(name, count) - (a.start or 0)) > 1 then moved = true end
+  end
+  if moved then layout() end
 end))
 
 -- One line of alert text with a fixed width, so hidden text never needs to be measured.
@@ -210,7 +235,7 @@ end
 -- Builds one alert frame.
 local function create()
   local t = CreateFrame("Frame", nil, UIParent)
-  t:SetSize(360, 72)
+  t:SetSize(WIDTH, HEIGHT)
   t:SetFrameStrata("FULLSCREEN_DIALOG")
   GN.Plate(t, 18, 8, true)
   t.frame = t:CreateTexture(nil, "BORDER") -- the category colour around the icon
@@ -226,6 +251,7 @@ local function create()
   t:EnableMouse(true)
   t:SetScript("OnMouseUp", function(self) self:Hide() layout() end)
   t:SetScript("OnUpdate", function(self, elapsed)
+    if self.stay then return end
     self.left = self.left - elapsed
     if self.left <= 0 then
       self:Hide()
@@ -238,17 +264,31 @@ local function create()
   return t
 end
 
--- A free alert frame, or the oldest one when all are in use.
-local function obtain()
-  local oldest
+-- An alert frame for area: a free one, or the oldest there once the area is full. Nil when it is full of
+-- alerts that stay.
+local function obtain(area)
+  local spare, oldest, count = nil, nil, 0
   for _, t in ipairs(toasts) do
-    if not t:IsShown() then return t end
-    if not oldest or t.order < oldest.order then oldest = t end
+    if not t:IsShown() then
+      spare = t
+    elseif t.area == area then
+      count = count + 1
+      if not t.stay and (not oldest or t.order < oldest.order) then oldest = t end
+    end
   end
-  if #toasts >= MAX_TOASTS then return oldest end
+  if count >= GN.db.maxAlerts then return oldest end
+  if spare then return spare end
   local t = create()
   toasts[#toasts + 1] = t
   return t
+end
+
+-- Takes down the alerts of one group. Returns nothing.
+function GN.Dismiss(group)
+  for _, t in ipairs(toasts) do
+    if t:IsShown() and t.group == group then t:Hide() end
+  end
+  layout()
 end
 
 local sample -- the one theme preview, kept out of the alert stack
@@ -316,15 +356,20 @@ function GN.Notify(key, who, text, force, quiet, icon, group)
     if c.key == def.category then category = c end
   end
   if not quiet and GN.Record then GN.Record(key, who, text, icon or category.icon, group) end
-  if cfg.screen or quiet then
+  local area = AREAS[cfg.show] and cfg.show or quiet and "center" or nil -- nil: the tray only
+  if area then
     GN.ApplyTheme() -- picks up changes made in the compass since the last alert
     local t
     for _, other in ipairs(toasts) do
       if group and other:IsShown() and other.group == group then t = other end
     end
     local again = t ~= nil
-    t = t or obtain()
-    t.group = group
+    t = t or obtain(area)
+    if not t then -- full of alerts that stay: the tray has this one
+      if not quiet then GN.Effects(key) end
+      return true
+    end
+    t.group, t.area, t.stay = group, area, cfg.stay and not quiet
     t.count = again and (t.count or 1) + 1 or 1
     t.frame:SetColorTexture(category.color[1], category.color[2], category.color[3], 1)
     t.icon:SetTexture(icon or category.icon)

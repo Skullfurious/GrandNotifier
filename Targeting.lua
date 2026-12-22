@@ -217,7 +217,7 @@ local function clear(unit)
 end
 
 GN.Define({
-  key = "aimed", category = "combat", title = "Cast aimed at you",
+  key = "aimed", own = true, category = "combat", title = "Cast aimed at you",
   help = "A banner while an enemy with a nameplate casts at you. The client hides the answer from addons, so sound, chat and flash may never fire.",
   on = true, sound = "none", chat = false, flash = false,
   extra = { size = "Medium", icon = true, caster = true },

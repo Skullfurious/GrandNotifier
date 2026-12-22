@@ -78,7 +78,9 @@ GN.CATEGORIES = {
 }
 
 -- Adds a notification to the catalogue. def holds key, category, title, help and the defaults
--- on, sound (a sound key), chat and flash. Returns nothing.
+-- on, sound (a sound key), chat and flash. show is where its alert appears: "center", "side" or "tray" (the
+-- tray only). stay keeps the alert up until it is clicked. own marks one that draws its own frame, which is
+-- switched by the screen setting. Returns nothing.
 function GN.Define(def)
   GN.defs[#GN.defs + 1] = def
   GN.byKey[def.key] = def
@@ -106,7 +108,7 @@ end
 
 GN.On("ADDON_LOADED", function(name)
   if name ~= ADDON then return end
-  local db = fill(GrandNotifierDB, { enabled = true, theme = "Match compass", minimap = true, iconStyle = "bell", bellSize = 100, minimapAngle = 215, duration = 6, durability = 25, bagSlots = 2 })
+  local db = fill(GrandNotifierDB, { enabled = true, theme = "Match compass", minimap = true, iconStyle = "bell", bellSize = 100, minimapAngle = 215, duration = 6, durability = 25, bagSlots = 2, maxAlerts = 3 })
   db.alerts = fill(db.alerts, {})
   db.positions = fill(db.positions, {})
   db.posts = fill(db.posts, {}) -- item name -> what you last posted it for
@@ -114,8 +116,12 @@ GN.On("ADDON_LOADED", function(name)
   db.sent = fill(db.sent, {})   -- letters your characters sent, until the receiver is told
   db.history = fill(db.history, {}) -- Name-Realm -> what was raised, for the tray
   for _, def in ipairs(GN.defs) do
+    local saved = db.alerts[def.key]
+    -- Settings from before alerts had a place: one switched off on screen went to the tray only.
+    if type(saved) == "table" and saved.show == nil and saved.screen == false and not def.own then saved.show = "tray" end
     db.alerts[def.key] = fill(db.alerts[def.key], {
       on = def.on, screen = true, sound = def.sound, chat = def.chat, flash = def.flash,
+      show = def.show or "center", stay = def.stay or false,
     })
     if def.extra then fill(db.alerts[def.key], def.extra) end
   end

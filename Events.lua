@@ -52,6 +52,13 @@ define("durability", "character", "Gear needs repair", "An equipped item dropped
 define("bags", "character", "Bags almost full", "Two or fewer free bag slots.",
   "invite", true, nil, "2 slots free")
 
+-- Alerts that can wait go to the side of the screen, and routine results to the tray only. The rest use
+-- the middle. Each can be changed in the settings.
+for _, key in ipairs({ "whisper", "mention", "mail", "auctionSold", "auctionOutbid", "durability", "bags" }) do
+  GN.byKey[key].show = "side"
+end
+for _, key in ipairs({ "auctionWon", "auctionExpired" }) do GN.byKey[key].show = "tray" end
+
 -- Messages -----------------------------------------------------------------
 
 -- Raises "whisper". Messages from one person are one alert, found by the sender's name when it is readable.

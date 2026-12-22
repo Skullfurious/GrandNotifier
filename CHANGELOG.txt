@@ -1,6 +1,8 @@
 Grand Notifier changelog
 
 Unreleased
+- Alerts have a place: the center stack, a smaller side stack, or the tray only. Each stack holds up to three (1 to 6).
+- An alert can stay until it is clicked. Settings have a second page for what all alerts share.
 - Removed the timed "now in your mail" notice after a sale. It could name sales that were not in the new mail.
 - Until you open the mailbox, further mail and auction results are quieter: a tray entry and a soft sound.
 - More lines for new mail.

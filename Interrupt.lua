@@ -299,7 +299,7 @@ end
 local testAimed = false -- Test alternates between a cast at you and one at someone else
 
 GN.Define({
-  key = "interrupt", category = "combat", title = "Kick / stun a cast",
+  key = "interrupt", own = true, category = "combat", title = "Kick / stun a cast",
   help = "Your target or focus is casting and you have an interrupt or stun ready. Creatures immune to stuns cannot be detected, and the sound also plays on casts that cannot be kicked.",
   on = true, sound = "raid", chat = false, flash = false,
   test = function()

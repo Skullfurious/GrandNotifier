@@ -8,6 +8,8 @@ local PAGE_HEIGHT = 600   -- fits the game's Options window
 local WINDOW_HEIGHT = 740 -- our own window shows more of the list
 local ROW = 26
 local SIZES = { "Small", "Medium", "Large" }
+local PLACES = { "center", "side", "tray" }
+local PLACE_NAMES = { "Center Stack", "Side Stack", "Tray Only" }
 
 -- A view is one copy of the controls: the window's or the Options page's.
 local window, views = nil, {}
@@ -123,6 +125,42 @@ local function dropdown(parent, x, y, width)
   fs:SetJustifyH("LEFT")
   fs:SetWordWrap(false)
   return b, fs
+end
+
+-- A slider with its name at x and its value at the right; at is where the bar starts. set is called while it
+-- is dragged, done (optional) when it is let go. Returns it; its Refresh reads the value again.
+local function slider(parent, name, x, y, at, width, range, suffix, get, set, done)
+  label(parent, name, x, y - 5)
+  local s = CreateFrame("Slider", nil, parent)
+  s:SetOrientation("HORIZONTAL")
+  s:SetSize(width, 18)
+  s:SetPoint("TOPLEFT", at, y - 3)
+  s:SetHitRectInsets(0, 0, -4, -4)
+  s:EnableMouse(true)
+  local track = CreateFrame("Frame", nil, s)
+  track:SetPoint("LEFT")
+  track:SetPoint("RIGHT")
+  track:SetHeight(4)
+  track:SetFrameLevel(math.max(0, s:GetFrameLevel() - 1))
+  panel(track, 0.08, 1)
+  s:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
+  local thumb = s:GetThumbTexture()
+  if thumb then thumb:SetSize(24, 24) end
+  s:SetMinMaxValues(range[1], range[2])
+  s:SetValueStep(range[3])
+  s:SetObeyStepOnDrag(true)
+  local value = label(parent, "", at + width + 10, y - 5)
+  s:SetScript("OnValueChanged", GN.Guard("slider " .. name, function(_, v, byUser)
+    v = math.floor(v / range[3] + 0.5) * range[3]
+    value:SetText(v .. suffix)
+    if byUser then set(v) end
+  end))
+  if done then s:SetScript("OnMouseUp", GN.Guard("slider " .. name, done)) end
+  function s.Refresh()
+    s:SetValue(get())
+    value:SetText(get() .. suffix)
+  end
+  return s
 end
 
 local LIST_WIDTH = 200
@@ -311,17 +349,34 @@ end
 
 -- The other settings of the selected notification, shifted down by extra.
 local function buildDetail(view, f, extra)
-  view.title = header(f, "", 16, -456 - extra, 628)
-  view.help = label(f, "", 16, -486 - extra, "GameFontHighlightSmall")
+  view.title = header(f, "", 16, -428 - extra, 628)
+  view.help = label(f, "", 16, -456 - extra, "GameFontHighlightSmall")
   view.help:SetWidth(628)
   view.help:SetWordWrap(true)
   -- Writes one setting of the selected notification.
   local function write(key)
     return function(state) GN.Config(view.selected.key)[key] = state end
   end
-  local y = -522 - extra
+  local y = -492 - extra
+  local where, place = dropdown(f, 16, y, 130)
+  view.where, view.place = where, place
+  where:SetScript("OnClick", GN.Guard("place list", function()
+    local cfg, selected = GN.Config(view.selected.key), 1
+    for i, key in ipairs(PLACES) do
+      if key == cfg.show then selected = i end
+    end
+    view.list.open(where, PLACE_NAMES, selected, function(i)
+      cfg.show = PLACES[i]
+      refreshAll()
+    end, false, true)
+  end))
+  tip(where, "Where It Shows", "The center stack, the smaller side stack, or only the tray. Sound, chat and flash work in all three. Use Move Alerts to place the stacks.")
+  view.stay = check(f, "Stay Until Clicked", 166, y, write("stay"))
+  tip(view.stay, "Stay Until Clicked", "Keeps the alert on screen until you click it.")
   view.screen = check(f, "Screen Alert", 16, y, write("screen"))
-  view.flash = check(f, "Taskbar Flash", 130, y, write("flash"))
+  view.flash = check(f, "Taskbar Flash", 330, y, write("flash"))
+  button(f, "Test", 594, y, 50, function() view.selected.test() end)
+  y = y - 30
 
   -- Only the cast banner has these.
   local banner = CreateFrame("Frame", nil, f)
@@ -344,7 +399,26 @@ local function buildDetail(view, f, extra)
     end, false, true)
   end))
   tip(drop, "Banner Size", "How large the cast banner is.")
-  button(f, "Test", 594, y, 50, function() view.selected.test() end)
+end
+
+-- The page for settings shared by all alerts.
+local function buildDisplay(view, f)
+  header(f, "On Screen", 16, -84, 628)
+  local function setting(name, y, range, suffix, key, help)
+    local s = slider(f, name, 16, y, 190, 220, range, suffix, function() return GN.db[key] end,
+      function(v) GN.db[key] = v end)
+    tip(s, name, help)
+    view.sliders[#view.sliders + 1] = s
+  end
+  setting("Most Alerts per Stack", -116, { 1, 6, 1 }, "", "maxAlerts",
+    "How many alerts each stack holds. Older ones make room for new ones and stay in the tray.")
+  setting("Time on Screen", -146, { 3, 20, 1 }, " s", "duration", "How long an alert stays before it fades.")
+  header(f, "Bell", 16, -190, 628)
+  view.style = button(f, "", 16, -222, 190, function()
+    GN.SetIconStyle(GN.db.iconStyle == "minimap" and "bell" or "minimap")
+    refreshAll()
+  end)
+  tip(view.style, "Icon Style", "A floating bell you can drag anywhere, or a button on the minimap.")
 end
 
 -- Switches every notification on or off.
@@ -361,19 +435,20 @@ local function buildBottom(view, f, extra)
     GN.SetUnlocked(not GN.Unlocked())
     refreshAll()
   end)
-  tip(view.move, "Move Alerts", "Shows the three alert areas so you can drag them. Click again to lock them.")
+  tip(view.move, "Move Alerts", "Shows the alert areas so you can drag them. Click again to lock them.")
   button(f, "All On", 142, y, 90, function() setAll(true) end)
   button(f, "All Off", 238, y, 90, function() setAll(false) end)
   tip(button(f, "Recent", 334, y, 90, function() GN.ToggleTray() end), "Recent",
     "Lists your recent notifications.")
-  view.style = button(f, "", 430, y, 170, function()
-    GN.SetIconStyle(GN.db.iconStyle == "minimap" and "bell" or "minimap")
+  view.page = button(f, "", 494, y, 150, function()
+    view.showDisplay = not view.showDisplay
+    view.list:Hide()
     refreshAll()
   end)
-  tip(view.style, "Icon Style", "A floating bell you can drag anywhere, or a button on the minimap.")
+  tip(view.page, "Settings Page", "Switches between the list of alerts and the settings shared by all of them.")
   view.errors = CreateFrame("Frame", nil, f)
   view.errors:SetSize(150, 20)
-  view.errors:SetPoint("TOPLEFT", 494, -460 - extra)
+  view.errors:SetPoint("TOPLEFT", 494, -432 - extra)
   view.errors:EnableMouse(true)
   local errorText = view.errors:CreateFontString(nil, "OVERLAY", "GameFontRedSmall")
   errorText:SetPoint("RIGHT")
@@ -397,6 +472,17 @@ local function refresh(view)
   view.title:SetText(def.title)
   view.help:SetText(def.key == "interrupt" and (def.help .. " Found: " .. GN.KnownControls() .. ".") or def.help)
   view.screen:SetChecked(cfg.screen)
+  view.screen:SetShown(def.own == true)
+  view.where:SetShown(not def.own)
+  view.stay:SetShown(not def.own)
+  view.stay:SetChecked(cfg.stay)
+  for i, key in ipairs(PLACES) do
+    if key == cfg.show then view.place:SetText(PLACE_NAMES[i]) end
+  end
+  for _, s in ipairs(view.sliders) do s.Refresh() end
+  view.alerts:SetShown(not view.showDisplay)
+  view.display:SetShown(view.showDisplay == true)
+  view.page:SetText(view.showDisplay and "Alert Settings" or "Display Settings")
   view.flash:SetChecked(cfg.flash)
   view.banner:SetShown(def.key == "aimed")
   local aimed = GN.Config("aimed")
@@ -417,12 +503,18 @@ end
 
 -- Fills f, a WIDTH wide frame at least PAGE_HEIGHT tall, with the controls. Returns the view.
 local function buildBody(f)
-  local view = { rows = {}, selected = GN.byKey.interrupt }
+  local view = { rows = {}, sliders = {}, selected = GN.byKey.interrupt }
   view.list = buildList(f)
   buildTop(view, f)
   local extra = f:GetHeight() - PAGE_HEIGHT
-  buildRows(view, f, 354 + extra)
-  buildDetail(view, f, extra)
+  -- Two pages share the space between the top row and the bottom bar.
+  for _, name in ipairs({ "alerts", "display" }) do
+    view[name] = CreateFrame("Frame", nil, f)
+    view[name]:SetAllPoints()
+  end
+  buildRows(view, view.alerts, 326 + extra)
+  buildDetail(view, view.alerts, extra)
+  buildDisplay(view, view.display)
   buildBottom(view, f, extra)
   views[#views + 1] = view
   return view
