@@ -166,8 +166,9 @@ end
 local LIST_WIDTH = 200
 
 -- The compass's scrolling list, shared by the sound and theme drop-downs. A click elsewhere closes it.
--- open(anchor, names, selected, onPick, stay, up) shows it under anchor (above it when up): onPick receives
--- the index clicked, and stay keeps it open so several choices can be tried.
+-- open(anchor, names, selected, onPick, stay, up, search) shows it under anchor (above it when up): onPick
+-- receives the index picked, and stay keeps it open so several choices can be tried. search adds a box to
+-- type in: it narrows the list, the arrow keys move the highlight, Enter picks it and Escape closes.
 local function buildList(parent)
   local list = CreateFrame("Frame", nil, parent)
   list:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -180,55 +181,137 @@ local function buildList(parent)
   catcher:SetFrameLevel(list:GetFrameLevel())
   catcher:SetScript("OnClick", function() list:Hide() end)
   local scroll = CreateFrame("ScrollFrame", nil, list, "UIPanelScrollFrameTemplate")
-  scroll:SetPoint("TOPLEFT", 4, -4)
   scroll:SetPoint("BOTTOMRIGHT", -26, 4)
   scroll:SetFrameLevel(list:GetFrameLevel() + 2)
   local child = CreateFrame("Frame", nil, scroll)
   child:SetSize(LIST_WIDTH - 32, 10)
   scroll:SetScrollChild(child)
 
-  local cells, pick, owner, keep = {}, nil, nil, false
-  -- Highlights the chosen cell.
+  local box = CreateFrame("EditBox", nil, list)
+  box:SetPoint("TOPLEFT", 6, -5)
+  box:SetPoint("TOPRIGHT", -6, -5)
+  box:SetHeight(20)
+  box:SetFrameLevel(list:GetFrameLevel() + 2)
+  box:SetAutoFocus(false)
+  box:SetFontObject("GameFontHighlight")
+  box:SetTextInsets(6, 6, 0, 0)
+  box:SetMaxLetters(40)
+  if box.SetAltArrowKeyMode then box:SetAltArrowKeyMode(false) end -- arrow keys reach the box without Alt
+  panel(box, 0.12, 1)
+  local hint = box:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  hint:SetPoint("LEFT", 6, 0)
+  hint:SetText("Type to search")
+  local none = child:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  none:SetPoint("TOPLEFT", 6, -6)
+  none:SetText("No match")
+
+  local CELL = 22
+  local cells, all, matches = {}, {}, {} -- matches holds positions in all
+  local pick, owner, keep = nil, nil, false
+  local chosen -- the highlighted position in all
+
+  -- Highlights the chosen entry and scrolls to it.
   local function mark(index)
-    for i, cell in ipairs(cells) do cell.chosen:SetShown(i == index) end
+    chosen = index
+    for i, cell in ipairs(cells) do
+      local on = matches[i] ~= nil and matches[i] == index
+      cell.chosen:SetShown(on)
+      if on then
+        local view, top = scroll:GetHeight(), (i - 1) * CELL
+        local at = scroll:GetVerticalScroll()
+        if top < at then scroll:SetVerticalScroll(top) end
+        if top + CELL > at + view then scroll:SetVerticalScroll(math.max(0, top + CELL - view)) end
+      end
+    end
   end
 
-  function list.open(anchor, names, selected, onPick, stay, up)
-    if list:IsShown() and owner == anchor then list:Hide() return end
-    pick, owner, keep = onPick, anchor, stay
-    for i, name in ipairs(names) do
-      local cell = cells[i]
-      if not cell then
-        cell = CreateFrame("Button", nil, child)
-        cell:SetSize(LIST_WIDTH - 32, 22)
-        cell:SetPoint("TOPLEFT", 0, -(i - 1) * 22)
-        cell:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
-        cell.chosen = cell:CreateTexture(nil, "BACKGROUND")
-        cell.chosen:SetAllPoints()
-        cell.chosen:SetColorTexture(1, 0.82, 0, 0.15)
-        cell.text = label(cell, "", 6, -5)
-        cell:SetScript("OnClick", GN.Guard("list", function()
-          mark(i)
-          if not keep then list:Hide() end
-          pick(i)
-        end))
-        cells[i] = cell
+  -- Picks an entry. close shuts the list even when it is kept open for clicks.
+  local function choose(index, close)
+    mark(index)
+    local call = pick
+    if close or not keep then list:Hide() end
+    call(index)
+  end
+
+  local function cellAt(i)
+    local cell = cells[i]
+    if cell then return cell end
+    cell = CreateFrame("Button", nil, child)
+    cell:SetSize(LIST_WIDTH - 32, CELL)
+    cell:SetPoint("TOPLEFT", 0, -(i - 1) * CELL)
+    cell:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+    cell.chosen = cell:CreateTexture(nil, "BACKGROUND")
+    cell.chosen:SetAllPoints()
+    cell.chosen:SetColorTexture(1, 0.82, 0, 0.15)
+    cell.text = label(cell, "", 6, -5)
+    cell:SetScript("OnClick", GN.Guard("list", function() choose(matches[i]) end))
+    cells[i] = cell
+    return cell
+  end
+
+  -- Lists the entries that contain typed, those that start with it first.
+  local function filter(typed)
+    typed = typed:lower()
+    matches = {}
+    for pass = 1, 2 do
+      for i, name in ipairs(all) do
+        local at = name:lower():find(typed, 1, true)
+        if at and (at == 1) == (pass == 1) then matches[#matches + 1] = i end
       end
-      cell.text:SetText(name)
+    end
+    for i, index in ipairs(matches) do
+      local cell = cellAt(i)
+      cell.text:SetText(all[index])
       cell:Show()
     end
-    for i = #names + 1, #cells do cells[i]:Hide() end
-    mark(selected)
-    child:SetHeight(#names * 22)
-    list:SetSize(LIST_WIDTH, math.min(#names * 22 + 8, 300))
+    for i = #matches + 1, #cells do cells[i]:Hide() end
+    none:SetShown(#matches == 0)
+    child:SetHeight(math.max(1, #matches) * CELL)
+  end
+
+  box:SetScript("OnTextChanged", GN.Guard("search", function(self, byUser)
+    local typed = self:GetText() or ""
+    hint:SetShown(typed == "")
+    if not byUser then return end
+    filter(typed)
+    scroll:SetVerticalScroll(0)
+    mark(matches[1])
+  end))
+  box:SetScript("OnEnterPressed", GN.Guard("search", function()
+    if chosen then choose(chosen, true) end
+  end))
+  box:SetScript("OnEscapePressed", function() list:Hide() end)
+  box:SetScript("OnArrowPressed", GN.Guard("search", function(_, key)
+    local step = key == "DOWN" and 1 or key == "UP" and -1
+    if not step or #matches == 0 then return end
+    local at = step == 1 and 0 or #matches + 1
+    for i, index in ipairs(matches) do
+      if index == chosen then at = i end
+    end
+    mark(matches[math.max(1, math.min(#matches, at + step))])
+  end))
+  list:SetScript("OnHide", function() box:ClearFocus() end)
+
+  function list.open(anchor, names, selected, onPick, stay, up, search)
+    if list:IsShown() and owner == anchor then list:Hide() return end
+    pick, owner, keep = onPick, anchor, stay
+    all = names
+    local top = search and 30 or 4
+    box:SetShown(search == true)
+    scroll:SetPoint("TOPLEFT", 4, -top)
+    list:SetSize(LIST_WIDTH, math.min(#names * CELL + top + 4, 300))
     list:ClearAllPoints()
     if up then
       list:SetPoint("BOTTOMLEFT", anchor, "TOPLEFT", 0, 2)
     else
       list:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
     end
+    box:SetText("")
+    filter("")
     scroll:SetVerticalScroll(0)
     list:Show()
+    mark(selected)
+    if search then box:SetFocus() end
   end
   return list
 end
@@ -263,7 +346,7 @@ local function buildTop(view, f)
   local drop, value = dropdown(f, 316, -12, 124)
   view.theme = value
   drop:SetScript("OnClick", GN.Guard("theme list", function()
-    view.list.open(drop, GN.THEME_NAMES, themeIndex(), function(i) setTheme(i, f) end)
+    view.list.open(drop, GN.THEME_NAMES, themeIndex(), function(i) setTheme(i, f) end, false, false, true)
   end))
   tip(drop, "Theme", "Colors and font of the alerts. Match compass follows Grand Compass HUD.")
   tip(button(f, "<", 290, -12, 24, function() setTheme(themeIndex() - 1, f) end), "Previous Theme",
@@ -288,7 +371,7 @@ local function openSounds(view, drop, def)
     cfg.sound = GN.SOUNDS[i].key
     GN.Sound(cfg.sound, cfg.volume)
     refreshAll()
-  end, true)
+  end, true, false, true)
 end
 
 -- One notification: on switch, name (click for more settings), chat line, sound and Test.
