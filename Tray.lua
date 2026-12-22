@@ -6,7 +6,7 @@ local _, GN = ...
 --   * the card fades as it is dragged and is dismissed past a distance threshold (Android's
 --     SwipeDismissBehavior uses half the width);
 --   * a quick flick dismisses from a shorter distance (Sonner uses velocity for this);
---   * the cards below ease into the gap, and Undo brings the last removal back.
+--   * the cards below ease into the gap. Once the list is empty, Clear all turns into Undo.
 -- Unlike those, a card breaks away while the button is still held once it passes the threshold.
 
 local KEEP = 50                                       -- history entries kept per character
@@ -311,8 +311,8 @@ function refresh()
   tray.empty:SetShown(#list == 0)
   local below = #list - scroll - shown
   tray.more:SetText(below > 0 and (below .. " older: scroll down") or "")
-  tray.undo:SetShown(removed ~= nil)
-  tray.clear:SetShown(#list > 0)
+  tray.clear:SetText(#list > 0 and "Clear all" or "Undo")
+  tray.clear:SetShown(#list > 0 or removed ~= nil)
 end
 
 -- The opening animation of Grand Compass HUD's XP tooltip: slide out and fade in, grow to full height,
@@ -446,10 +446,10 @@ local function build()
     b:SetScript("OnClick", GN.Guard("tray " .. label, onClick))
     return b
   end
-  tray.clear = button("Clear all", 80, clearAll)
+  tray.clear = button("Clear all", 80, function()
+    if #history() > 0 then clearAll() else undo() end
+  end)
   tray.clear:SetPoint("TOPRIGHT", -40, -16)
-  tray.undo = button("Undo", 70, undo)
-  tray.undo:SetPoint("BOTTOMRIGHT", -18, 6)
   tray.more = body:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   tray.more:SetPoint("BOTTOMLEFT", 18, 12)
   tray.empty = body:CreateFontString(nil, "OVERLAY", "GameFontDisableLarge")

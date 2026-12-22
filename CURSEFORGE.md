@@ -7,7 +7,7 @@ Whispers, sales, ready checks and incoming casts are easy to lose in a busy chat
 ## The tray
 
 - Click the bell, or type `/gnot`, to open your last 50 notifications, grouped by day.
-- Drag a card sideways to dismiss it. **Undo** brings it back and **Clear all** empties the list.
+- Drag a card sideways to dismiss it. **Clear all** empties the list, then turns into **Undo** in case you change your mind.
 - Repeated whispers from one player share a card that shows the latest message and a count.
 - Use a floating bell or a minimap button. The floating bell can be moved and resized in Edit Mode.
 

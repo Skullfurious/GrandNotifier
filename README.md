@@ -8,7 +8,7 @@ Grand Notifier keeps you on top of combat interrupts, incoming casts, whispers, 
 
 ## Highlights
 
-- **Movable Bell & Swipeable History Tray** — Left-click the bell to inspect the last 50 notifications grouped by day (with an unread counter); swipe or flick any card left/right past 150 px to dismiss it, with one-click **Undo** and **Clear all**. Drag the bell anywhere on screen, or drop it back onto the minimap to reattach.
+- **Movable Bell & Swipeable History Tray** — Left-click the bell to inspect the last 50 notifications grouped by day (with an unread counter); swipe or flick any card left/right past 150 px to dismiss it, with one-click **Clear all** that turns into **Undo**. Drag the bell anywhere on screen, or drop it back onto the minimap to reattach.
 - **Smart Whisper Grouping & Dialog Avoidance** — Repeated whispers from the same player collapse into a single live card showing the latest message and count. On-screen banners automatically shift clear of group invite, ready check, and queue popups.
 - **Per-Alert Customization** — Every alert has its own enable toggle, **Test** button, **Tray Only** switch, zone, chat output, taskbar flash, volume, and searchable sound picker (with instant preview on selection).
 - **Accept and Decline Buttons** — Invites, summons, resurrections, duels, ready checks and battlegrounds can be answered on the alert. The buttons press the ones in the game's own window and are hidden in combat.

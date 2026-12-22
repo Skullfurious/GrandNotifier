@@ -1,6 +1,7 @@
 Grand Notifier changelog
 
 Unreleased
+- Tray: the separate Undo button is gone. After Clear all, the same button says Undo and brings everything back.
 - Every alert pops up in one place again, which you can drag. A second zone can be used for the alerts you choose.
 - A "Tray Only" box on every row, beside Chat. Sales, won and expired auctions, repairs, full bags, declined applications and friends start with it on.
 - The settings window is wider.
