@@ -65,6 +65,11 @@ define("afkKick", "character", "About to be logged out", "About a minute before 
   "alarm", true, "About a minute left", "Move or use an ability to stay online")
 GN.byKey.afk.stay, GN.byKey.afkKick.stay = true, true -- you are not there to see them fade
 
+define("breath", "character", "Running out of breath", "Your breath bar is down to 15 seconds.",
+  "alarm2", true, "15 seconds of air left", nil)
+define("fatigue", "character", "Fatigue", "You swam into deep water and will die unless you turn back.",
+  "alarm", true, "Turn back", "Deep water tires you out")
+
 -- Alerts that can wait go to the side of the screen, and routine results to the tray only. The rest use
 -- the middle. Each can be changed in the settings.
 for _, key in ipairs({ "whisper", "mention", "mail", "auctionSold", "auctionOutbid", "durability", "bags",
@@ -599,6 +604,43 @@ local function checkBags()
     GN.Notify("bags", nil, ("%d slots free"):format(free))
   end
 end
+
+-- The breath bar runs down from full as soon as you dive, so its alert waits until little is left.
+local AIR_WARN = 15
+local air -- the pending breath alert
+
+local function stopAir()
+  if air then air:Cancel() end
+  air = nil
+end
+
+-- value is what is left in milliseconds. scale is how fast it changes: negative while it runs down.
+GN.On("MIRROR_TIMER_START", function(name, value, _, scale, paused)
+  if GN.Secret(name) then return end
+  if name == "EXHAUSTION" then
+    if not GN.Secret(scale) and type(scale) == "number" and scale > 0 then return end -- recovering
+    return GN.Notify("fatigue", "Turn back", "Deep water tires you out", false, false, nil, "fatigue")
+  elseif name ~= "BREATH" then
+    return
+  end
+  stopAir()
+  if GN.Secret(value) or GN.Secret(scale) or GN.Secret(paused) then return end
+  if type(value) ~= "number" or type(scale) ~= "number" or scale >= 0 or (type(paused) == "number" and paused > 0) then return end
+  local left = value / 1000 / -scale
+  air = C_Timer.NewTimer(math.max(0, left - AIR_WARN), GN.Guard("breath", function()
+    air = nil
+    GN.Notify("breath", ("%d seconds of air left"):format(math.min(left, AIR_WARN)), nil, false, false, nil, "breath")
+  end))
+end)
+GN.On("MIRROR_TIMER_STOP", function(name)
+  if GN.Secret(name) then return end
+  if name == "BREATH" then
+    stopAir()
+    GN.Dismiss("breath")
+  elseif name == "EXHAUSTION" then
+    GN.Dismiss("fatigue")
+  end
+end)
 
 -- The game marks you away after 5 idle minutes and logs you out after 30, so 25 are left once marked.
 local AWAY_LEFT, AWAY_WARN = 25 * 60, 60

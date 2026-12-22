@@ -1,6 +1,7 @@
 Grand Notifier changelog
 
 Unreleased
+- Alerts for 15 seconds of breath left and for fatigue in deep water.
 - Away alerts: one when the game marks you away, one about a minute before it logs you out. Both leave when you are back.
 - Possible ninja loot: names the winner and the reason when someone wins with Need on gear their class cannot use or rarely wants. Only you see it.
 - Alerts for group listings: someone applies to yours, a group invites you (with buttons), a group turns you down.
