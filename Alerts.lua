@@ -241,7 +241,7 @@ local function create()
   local t = CreateFrame("Frame", nil, UIParent)
   t:SetSize(WIDTH, HEIGHT)
   t:SetFrameStrata("FULLSCREEN_DIALOG")
-  GN.Plate(t, 18, 8, true)
+  GN.Plate(t, 18, 8, true, nil, "alertOpacity")
   t.frame = t:CreateTexture(nil, "BORDER") -- the category colour around the icon
   t.frame:SetPoint("TOPLEFT", 10, -10)
   t.frame:SetSize(52, 52)

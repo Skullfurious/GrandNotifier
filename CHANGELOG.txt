@@ -1,6 +1,7 @@
 Grand Notifier changelog
 
 Unreleased
+- Separate sliders for how see-through the alerts and the tray are.
 - Alerts for friends and guild members coming online or going offline, both off by default.
 - Alerts for 15 seconds of breath left and for fatigue in deep water.
 - Away alerts: one when the game marks you away, one about a minute before it logs you out. Both leave when you are back.

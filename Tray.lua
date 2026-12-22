@@ -195,7 +195,7 @@ local function newCard()
   if card then return card end
   card = CreateFrame("Frame", nil, tray.body)
   card:SetSize(CARD_W, CARD_H)
-  GN.Plate(card, 7, 3, false, 0.45)
+  GN.Plate(card, 7, 3, false, 0.45, "trayOpacity")
   local lift = card:CreateTexture(nil, "BORDER", nil, -1) -- lightens the card against the panel
   lift:SetAllPoints()
   lift:SetColorTexture(1, 1, 1, 0.05)
@@ -416,7 +416,7 @@ local function build()
   tray:EnableMouse(true)
   tray:EnableMouseWheel(true)
   tray:Hide()
-  tray.plate = GN.Plate(tray, 18, 14, true)
+  tray.plate = GN.Plate(tray, 18, 14, true, nil, "trayOpacity")
   tray.clip = CreateFrame("Frame", nil, tray)
   tray.clip:SetAllPoints()
   local body = CreateFrame("Frame", nil, tray.clip) -- fixed size, so growing uncovers it without squashing

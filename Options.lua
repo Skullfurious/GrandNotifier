@@ -404,17 +404,25 @@ end
 -- The page for settings shared by all alerts.
 local function buildDisplay(view, f)
   header(f, "On Screen", 16, -84, 628)
-  local function setting(name, y, range, suffix, key, help)
-    local s = slider(f, name, 16, y, 190, 220, range, suffix, function() return GN.db[key] end,
-      function(v) GN.db[key] = v end)
+  local function setting(name, y, range, suffix, key, help, changed, done)
+    local s = slider(f, name, 16, y, 190, 220, range, suffix, function() return GN.db[key] end, function(v)
+      GN.db[key] = v
+      if changed then changed() end
+    end, done)
     tip(s, name, help)
     view.sliders[#view.sliders + 1] = s
   end
   setting("Most Alerts per Stack", -116, { 1, 6, 1 }, "", "maxAlerts",
     "How many alerts each stack holds. Older ones make room for new ones and stay in the tray.")
   setting("Time on Screen", -146, { 3, 20, 1 }, " s", "duration", "How long an alert stays before it fades.")
-  header(f, "Bell", 16, -190, 628)
-  view.style = button(f, "", 16, -222, 190, function()
+  local function repaint() GN.ApplyTheme(true) end
+  setting("Alert Background", -176, { 10, 100, 5 }, "%", "alertOpacity",
+    "Lower is more see-through. Text and icons keep their strength. Let go to see a sample.", repaint,
+    function() preview(view.frame) end)
+  setting("Tray Background", -206, { 10, 100, 5 }, "%", "trayOpacity",
+    "The same for the notification tray. Open it with Recent to watch it change.", repaint)
+  header(f, "Bell", 16, -250, 628)
+  view.style = button(f, "", 16, -282, 190, function()
     GN.SetIconStyle(GN.db.iconStyle == "minimap" and "bell" or "minimap")
     refreshAll()
   end)
@@ -503,7 +511,7 @@ end
 
 -- Fills f, a WIDTH wide frame at least PAGE_HEIGHT tall, with the controls. Returns the view.
 local function buildBody(f)
-  local view = { rows = {}, sliders = {}, selected = GN.byKey.interrupt }
+  local view = { frame = f, rows = {}, sliders = {}, selected = GN.byKey.interrupt }
   view.list = buildList(f)
   buildTop(view, f)
   local extra = f:GetHeight() - PAGE_HEIGHT

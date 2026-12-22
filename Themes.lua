@@ -86,7 +86,9 @@ local function gradient(tex, orientation, c, from, to)
 end
 
 local function paintPlate(p, t)
-  if p.fill then p.fill:SetColorTexture(t.bg[1], t.bg[2], t.bg[3], t.alpha or 0.90) end
+  -- Only the background thins out, so text, icons and edges stay readable.
+  local share = p.opacity and GN.db[p.opacity] / 100 or 1
+  if p.fill then p.fill:SetColorTexture(t.bg[1], t.bg[2], t.bg[3], (t.alpha or 0.90) * share) end
   local edge = t.edge or t.accent
   for _, line in ipairs(p.lines) do
     local a = line.alpha * p.strength
@@ -143,9 +145,10 @@ end
 
 -- Gives frame a themed background enclosed in hairlines that fade out past its corners, like the compass
 -- bar's edges. reachX and reachY are how far they run on. corners adds a small L inside each corner, and
--- the top and bottom lines a soft glow. strength scales the lines' opacity. Returns the plate.
-function GN.Plate(frame, reachX, reachY, corners, strength)
-  local p = { lines = {}, corners = {}, strength = strength or 1 }
+-- the top and bottom lines a soft glow. strength scales the lines' opacity. opacity names the setting that
+-- thins the background, if any. Returns the plate.
+function GN.Plate(frame, reachX, reachY, corners, strength, opacity)
+  local p = { lines = {}, corners = {}, strength = strength or 1, opacity = opacity }
   p.fill = frame:CreateTexture(nil, "BACKGROUND")
   p.fill:SetAllPoints()
   for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
