@@ -1,6 +1,7 @@
 Grand Notifier changelog
 
 Unreleased
+- Accept and decline buttons on alerts for group and guild invites, summons, resurrections, duels, ready checks and battlegrounds. They press the buttons of the game's own window, are hidden in combat, and the alert stays until that window closes.
 - Alerts have a place: the center stack, a smaller side stack, or the tray only. Each stack holds up to three (1 to 6).
 - An alert can stay until it is clicked. Settings have a second page for what all alerts share.
 - Removed the timed "now in your mail" notice after a sale. It could name sales that were not in the new mail.

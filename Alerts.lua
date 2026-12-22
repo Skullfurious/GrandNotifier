@@ -203,6 +203,7 @@ local function layout()
       t:ClearAllPoints()
       t:SetScale(a.scale)
       t:SetPoint("TOP", anchor, "TOP", 0, start / a.scale - row * PITCH)
+      GN.UpdateButtons(t)
     end
   end
 end
@@ -218,7 +219,10 @@ watcher:SetScript("OnUpdate", GN.Guard("alert stack", function(_, elapsed)
     local count = #visibleToasts(name)
     if count > 0 and math.abs(stackStart(name, count) - (a.start or 0)) > 1 then moved = true end
   end
-  if moved then layout() end
+  if moved then return layout() end
+  for _, t in ipairs(toasts) do
+    if t:IsShown() then GN.UpdateButtons(t) end
+  end
 end))
 
 -- One line of alert text with a fixed width, so hidden text never needs to be measured.
@@ -248,10 +252,15 @@ local function create()
   t.title = line(t, "accent", 11, -11)
   t.who = line(t, "text", 16, -28)
   t.text = line(t, "text", 12, -50)
+  -- Narrows the text to leave room for buttons.
+  function t.width(w)
+    for _, fs in ipairs({ t.title, t.who, t.text }) do fs:SetWidth(w) end
+  end
   t:EnableMouse(true)
   t:SetScript("OnMouseUp", function(self) self:Hide() layout() end)
+  t:SetScript("OnHide", GN.Guard("alert buttons", GN.HideButtons))
   t:SetScript("OnUpdate", function(self, elapsed)
-    if self.stay then return end
+    if self.stay or self.asking then return end
     self.left = self.left - elapsed
     if self.left <= 0 then
       self:Hide()
@@ -273,7 +282,7 @@ local function obtain(area)
       spare = t
     elseif t.area == area then
       count = count + 1
-      if not t.stay and (not oldest or t.order < oldest.order) then oldest = t end
+      if not (t.stay or t.asking) and (not oldest or t.order < oldest.order) then oldest = t end
     end
   end
   if count >= GN.db.maxAlerts then return oldest end
@@ -370,6 +379,7 @@ function GN.Notify(key, who, text, force, quiet, icon, group)
       return true
     end
     t.group, t.area, t.stay = group, area, cfg.stay and not quiet
+    t.ask, t.asking, t.sample = def.ask, false, force and def.ask ~= nil
     t.count = again and (t.count or 1) + 1 or 1
     t.frame:SetColorTexture(category.color[1], category.color[2], category.color[3], 1)
     t.icon:SetTexture(icon or category.icon)
