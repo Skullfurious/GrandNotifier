@@ -27,6 +27,12 @@ define("mention", "social", "Your name was mentioned", "Your character's first n
 define("mail", "social", "New mail", "Says what arrived for letters from your own characters, else who sent it.",
   "invite", true, "Linen Cloth", "From a friend")
 
+define("friendOn", "social", "Friend or guild member online", "Someone on your friends list came online, or a guild member if the game's own guild notices are on.",
+  "bnet", false, "Somebody", nil)
+define("friendOff", "social", "Friend or guild member offline", "The same when they leave.",
+  "none", false, "Somebody", nil)
+for _, key in ipairs({ "friendOn", "friendOff" }) do GN.byKey[key].show, GN.byKey[key].flash = "side", false end
+
 define("auctionSold", "auction", "Auction sold", "A buyer took one of your auctions.",
   "coin", true, "Linen Cloth", "About 1s 90c after the cut")
 define("auctionWon", "auction", "Auction won", "You won an auction.",
@@ -132,6 +138,41 @@ for _, event in ipairs({ "SAY", "YELL", "GUILD", "OFFICER", "PARTY", "PARTY_LEAD
   "INSTANCE_CHAT", "CHANNEL" }) do
   GN.On("CHAT_MSG_" .. event, onChat)
 end
+
+-- Friends ------------------------------------------------------------------
+
+-- A Lua pattern for one of the client's sentences, with its %s placeholders captured. Nil when missing.
+local function sentence(text)
+  if type(text) ~= "string" then return end
+  local p = text:gsub("%%%d*%$?s", "\1"):gsub("%p", "%%%0"):gsub("\1", "(.-)")
+  return "^" .. p .. "$"
+end
+local ONLINE, OFFLINE = sentence(ERR_FRIEND_ONLINE_SS), sentence(ERR_FRIEND_OFFLINE_S)
+
+GN.On("CHAT_MSG_SYSTEM", function(msg)
+  if not (GN.Enabled("friendOn") or GN.Enabled("friendOff")) then return end
+  if GN.Secret(msg) or type(msg) ~= "string" then return end
+  if ONLINE then
+    local _, name = msg:match(ONLINE)
+    if name then return GN.Notify("friendOn", name) end
+  end
+  local name = OFFLINE and msg:match(OFFLINE)
+  if name then GN.Notify("friendOff", name) end
+end)
+
+local settled = 0 -- logging in lists every Battle.net friend at once, which is not news
+GN.On("PLAYER_ENTERING_WORLD", function() settled = GetTime() + 10 end)
+
+-- Announces a Battle.net friend. mobile is true for the phone app, which is not the game.
+local function battleNet(key)
+  return function(id, mobile)
+    if not GN.Enabled(key) or GetTime() < settled or GN.Yes(mobile) then return end
+    local info = GN.Call(C_BattleNet and C_BattleNet.GetAccountInfoByID, id)
+    if not GN.Secret(info) and type(info) == "table" then GN.Notify(key, info.accountName, "Battle.net") end
+  end
+end
+GN.On("BN_FRIEND_ACCOUNT_ONLINE", battleNet("friendOn"))
+GN.On("BN_FRIEND_ACCOUNT_OFFLINE", battleNet("friendOff"))
 
 -- Auctions -----------------------------------------------------------------
 
