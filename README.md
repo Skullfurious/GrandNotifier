@@ -71,4 +71,4 @@ World of Warcraft Forever shields select combat and instance values from addons;
 
 ## Status
 
-Version `0.1.0` (early release). Syntax-checked and tested against an offline Lua harness; in-game validation of the notification tray, detached bell positioning, and cross-alt mail tracking is ongoing.
+Version `0.2.0` (early release). Syntax-checked and tested against an offline Lua harness; in-game validation of the notification tray, detached bell positioning, and cross-alt mail tracking is ongoing.

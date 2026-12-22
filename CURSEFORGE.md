@@ -52,6 +52,6 @@ Forever hides some combat information from addons. These limits follow from that
 
 ## Status
 
-This is an early version (0.1.0) and parts of it are still being tested in game. If something looks wrong, please report it with a screenshot and what you were doing at the time.
+This is an early version (0.2.0) and parts of it are still being tested in game. If something looks wrong, please report it with a screenshot and what you were doing at the time.
 
 Includes LibStub and LibEditMode (by p3lim).
