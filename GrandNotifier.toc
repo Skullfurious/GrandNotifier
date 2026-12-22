@@ -15,6 +15,7 @@ Core.lua
 Themes.lua
 Alerts.lua
 Events.lua
+Loot.lua
 Buttons.lua
 Targeting.lua
 Interrupt.lua

@@ -1,6 +1,7 @@
 Grand Notifier changelog
 
 Unreleased
+- Possible ninja loot: names the winner and the reason when someone wins with Need on gear their class cannot use or rarely wants. Only you see it.
 - Alerts for group listings: someone applies to yours, a group invites you (with buttons), a group turns you down.
 - Accept and decline buttons on alerts for group and guild invites, summons, resurrections, duels, ready checks and battlegrounds. They press the buttons of the game's own window, are hidden in combat, and the alert stays until that window closes.
 - Alerts have a place: the center stack, a smaller side stack, or the tray only. Each stack holds up to three (1 to 6).
