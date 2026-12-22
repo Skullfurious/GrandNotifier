@@ -533,11 +533,23 @@ end
 -- Two buttons share the work: a floating bell that stays off the minimap, where button collectors do not
 -- look for it, and an ordinary minimap button. GN.db.iconStyle picks one.
 
+local buttons = {} -- bell and minimap
+
+-- The bell's colour: the player's own choice, else the theme's accent.
+function GN.BellColor()
+  local c = GN.db.bellColor or GN.Theme().accent
+  return c[1], c[2], c[3]
+end
+
+-- Colours both bells.
+function GN.PaintBell()
+  for _, b in pairs(buttons) do b.art:SetVertexColor(GN.BellColor()) end
+end
+
 local MEDIA = "Interface\\AddOns\\GrandNotifier\\media\\"
 -- Each sheet holds 24 frames, 8 to a row, in 64 pixel cells of a 512 x 256 texture.
 local RING, SHINE = MEDIA .. "bell_ring.tga", MEDIA .. "bell_shine.tga"
 local FRAMES, PER_SECOND = 24, 24
-local buttons = {} -- bell and minimap
 
 local function setFrame(art, index)
   local col, row = index % 8, math.floor(index / 8)
@@ -696,13 +708,9 @@ local function finish(b, badgeX, badgeY, hint)
     hovering = false
     GameTooltip:Hide()
   end)
-  -- The bell takes the theme's accent colour.
   b.art:SetTexture(SHINE)
   setFrame(b.art, REST)
-  GN.OnTheme(function(t)
-    local c = t.accent
-    b.art:SetVertexColor(c[1], c[2], c[3])
-  end)
+  GN.OnTheme(GN.PaintBell)
   b:Hide()
 end
 
@@ -762,6 +770,7 @@ GN.On("PLAYER_LOGIN", function()
   finish(b, -6, -6, "Drag: move anywhere. Drop on the minimap to reattach.")
   buttons.minimap = b
 
+  GN.PaintBell()
   icon = buttons.bell
   GN.SetIconStyle(GN.db.iconStyle)
 end)

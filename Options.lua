@@ -491,6 +491,24 @@ local function buildDetail(view, f, extra)
   tip(drop, "Banner Size", "How large the cast banner is.")
 end
 
+-- Opens the game's colour picker on the bell's colour. Cancel puts back what was there before.
+local function pickBellColor()
+  local picker, before = ColorPickerFrame, GN.db.bellColor
+  if not (picker and picker.SetupColorPickerAndShow) then return end
+  local function apply(color)
+    GN.db.bellColor = color
+    GN.PaintBell()
+    refreshAll()
+  end
+  local r, g, b = GN.BellColor()
+  picker:SetupColorPickerAndShow({
+    r = r, g = g, b = b, hasOpacity = false,
+    swatchFunc = GN.Guard("bell color", function() apply({ picker:GetColorRGB() }) end),
+    cancelFunc = GN.Guard("bell color", function() apply(before) end),
+  })
+  picker:Raise() -- above our window
+end
+
 -- The page for settings shared by all alerts.
 local function buildDisplay(view, f)
   header(f, "On Screen", 16, -84, 628)
@@ -517,6 +535,22 @@ local function buildDisplay(view, f)
     refreshAll()
   end)
   tip(view.style, "Icon Style", "A floating bell you can drag anywhere, or a button on the minimap.")
+  label(f, "Bell Color", 16, -321)
+  local swatch = CreateFrame("Button", nil, f)
+  swatch:SetSize(40, 20)
+  swatch:SetPoint("TOPLEFT", 100, -317)
+  panel(swatch, 0.08, 1)
+  view.swatch = swatch:CreateTexture(nil, "ARTWORK")
+  view.swatch:SetAllPoints()
+  swatch:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+  swatch:SetScript("OnClick", GN.Guard("bell color", pickBellColor))
+  tip(swatch, "Bell Color", "Click to choose a color for the bell. White shows the bell as drawn.")
+  view.matchBell = button(f, "Match Theme", 152, -315, 110, function()
+    GN.db.bellColor = nil
+    GN.PaintBell()
+    refreshAll()
+  end)
+  tip(view.matchBell, "Match Theme", "The bell follows the theme's color again.")
 end
 
 -- Switches every notification on or off.
@@ -591,6 +625,9 @@ local function refresh(view)
   view.minimap:SetChecked(GN.db.minimap)
   view.style:SetText(GN.db.iconStyle == "minimap" and "Icon: Minimap button" or "Icon: Floating bell")
   view.theme:SetText(GN.db.theme)
+  local r, g, b = GN.BellColor()
+  view.swatch:SetColorTexture(r, g, b, 1)
+  view.matchBell:SetEnabled(GN.db.bellColor ~= nil)
   view.move:SetText(GN.Unlocked() and "Lock Alerts" or "Move Alerts")
   view.errors:SetShown(#GN.errors > 0)
 end

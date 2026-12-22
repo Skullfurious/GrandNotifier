@@ -1,6 +1,7 @@
 Grand Notifier changelog
 
 Unreleased
+- The bell can have its own color, or follow the theme as before.
 - Background sliders: 100% is now solid. The defaults are 75% for alerts and 90% for the tray, and saved values are reset once to match.
 
 0.2.0

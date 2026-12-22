@@ -116,6 +116,7 @@ GN.On("ADDON_LOADED", function(name)
   db.alerts = fill(db.alerts, {})
   db.positions = fill(db.positions, {})
   db.posts = fill(db.posts, {}) -- item name -> what you last posted it for
+  if type(db.bellColor) ~= "table" or #db.bellColor ~= 3 then db.bellColor = nil end -- nil follows the theme
   db.due = nil                  -- an earlier queue of timed sale notices
   db.sent = fill(db.sent, {})   -- letters your characters sent, until the receiver is told
   db.history = fill(db.history, {}) -- Name-Realm -> what was raised, for the tray
