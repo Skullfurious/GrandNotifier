@@ -21,3 +21,4 @@ Targeting.lua
 Interrupt.lua
 Tray.lua
 Options.lua
+Setup.lua

@@ -113,7 +113,7 @@ GN.On("ADDON_LOADED", function(name)
   local old = rev < 2
   if old then GrandNotifierDB.alertOpacity, GrandNotifierDB.trayOpacity = nil, nil end
   local db = fill(GrandNotifierDB, { enabled = true, theme = "Match compass", minimap = true, iconStyle = "bell", bellSize = 100, minimapAngle = 215, duration = 6, durability = 25, bagSlots = 2, maxAlerts = 3,
-    alertOpacity = 75, trayOpacity = 90 })
+    volume = 100, alertOpacity = 75, trayOpacity = 90 })
   db.rev = 3
   db.alerts = fill(db.alerts, {})
   db.positions = fill(db.positions, {})

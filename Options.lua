@@ -520,6 +520,38 @@ local function pickBellColor()
   picker:Raise() -- above our window
 end
 
+local GOLDEN = { 0xF6 / 255, 0xBD / 255, 0x2D / 255 }
+
+-- The bell colour controls: a swatch that opens the picker, and two quick choices. Returns a function that
+-- redraws them.
+local function bellColor(parent, x, y)
+  label(parent, "Bell Color", x, y - 6)
+  local swatch = CreateFrame("Button", nil, parent)
+  swatch:SetSize(40, 20)
+  swatch:SetPoint("TOPLEFT", x + 84, y - 2)
+  panel(swatch, 0.08, 1)
+  local paint = swatch:CreateTexture(nil, "ARTWORK")
+  paint:SetAllPoints()
+  swatch:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+  swatch:SetScript("OnClick", GN.Guard("bell color", pickBellColor))
+  tip(swatch, "Bell Color", "Click to choose a color for the bell. White shows the bell as drawn.")
+  local function use(color)
+    return function()
+      GN.db.bellColor = color
+      GN.PaintBell()
+      refreshAll()
+    end
+  end
+  local match = button(parent, "Match Theme", x + 136, y, 110, use(nil))
+  tip(match, "Match Theme", "The bell follows the theme's color.")
+  tip(button(parent, "Make Golden", x + 252, y, 110, use(GOLDEN)), "Make Golden", "A golden bell, whatever the theme is.")
+  return function()
+    local r, g, b = GN.BellColor()
+    paint:SetColorTexture(r, g, b, 1)
+    match:SetEnabled(GN.db.bellColor ~= nil)
+  end
+end
+
 -- The page for settings shared by all alerts.
 local function buildDisplay(view, f)
   header(f, "On Screen", 16, -84, view.width - 32)
@@ -540,28 +572,20 @@ local function buildDisplay(view, f)
     function() preview(view.frame) end)
   setting("Tray Background", -206, { 10, 100, 5 }, "%", "trayOpacity",
     "The same for the notification tray. Open it with Recent to watch it change.", repaint)
-  header(f, "Bell", 16, -250, view.width - 32)
-  view.style = button(f, "", 16, -282, 190, function()
+  setting("Overall Volume", -236, { 0, 100, 5 }, "%", "volume",
+    "For all alert sounds. Each alert also has its own volume. Let go to hear a whisper sound.", nil,
+    function() GN.Sound("tell") end)
+  header(f, "Bell", 16, -280, view.width - 32)
+  view.style = button(f, "", 16, -312, 190, function()
     GN.SetIconStyle(GN.db.iconStyle == "minimap" and "bell" or "minimap")
     refreshAll()
   end)
   tip(view.style, "Icon Style", "A floating bell you can drag anywhere, or a button on the minimap.")
-  label(f, "Bell Color", 16, -321)
-  local swatch = CreateFrame("Button", nil, f)
-  swatch:SetSize(40, 20)
-  swatch:SetPoint("TOPLEFT", 100, -317)
-  panel(swatch, 0.08, 1)
-  view.swatch = swatch:CreateTexture(nil, "ARTWORK")
-  view.swatch:SetAllPoints()
-  swatch:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
-  swatch:SetScript("OnClick", GN.Guard("bell color", pickBellColor))
-  tip(swatch, "Bell Color", "Click to choose a color for the bell. White shows the bell as drawn.")
-  view.matchBell = button(f, "Match Theme", 152, -315, 110, function()
-    GN.db.bellColor = nil
-    GN.PaintBell()
-    refreshAll()
-  end)
-  tip(view.matchBell, "Match Theme", "The bell follows the theme's color again.")
+  view.bellColor = bellColor(f, 16, -345)
+  tip(button(f, "Run Setup", 16, -392, 190, function()
+    if window then window:Hide() end
+    GN.StartSetup()
+  end), "Run Setup", "Opens the first-run setup again. Nothing is reset. /gnot install does the same.")
 end
 
 -- Switches every notification on or off.
@@ -643,16 +667,19 @@ local function refresh(view)
   view.minimap:SetChecked(GN.db.minimap)
   view.style:SetText(GN.db.iconStyle == "minimap" and "Icon: Minimap button" or "Icon: Floating bell")
   view.theme:SetText(GN.db.theme)
-  local r, g, b = GN.BellColor()
-  view.swatch:SetColorTexture(r, g, b, 1)
-  view.matchBell:SetEnabled(GN.db.bellColor ~= nil)
+  view.bellColor()
   view.move:SetText(GN.Unlocked() and "Lock Alerts" or "Move Alerts")
   view.errors:SetShown(#GN.errors > 0)
 end
 
 function refreshAll()
   for _, view in ipairs(views) do refresh(view) end
+  if GN.RefreshSetup then GN.RefreshSetup() end
 end
+
+-- What the setup window (Setup.lua) shares with the settings.
+GN.ui = { panel = panel, label = label, rule = rule, button = button, tip = tip, check = check, slider = slider,
+  dropdown = dropdown, buildList = buildList, bellColor = bellColor, refreshAll = function() refreshAll() end }
 
 -- Fills f, at least WIDTH wide and PAGE_HEIGHT tall, with the controls. Returns the view.
 local function buildBody(f)
@@ -728,5 +755,6 @@ GN.On("PLAYER_LOGIN", registerPage)
 SLASH_GRANDNOTIFIER1 = "/gnot"
 SlashCmdList.GRANDNOTIFIER = GN.Guard("command", function(text)
   if text == "targets" then return GN.ReportTargets() end
+  if text == "install" or text == "setup" then return GN.StartSetup() end
   GrandNotifier_Toggle()
 end)

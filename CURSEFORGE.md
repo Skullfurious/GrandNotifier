@@ -37,6 +37,8 @@ Invites, summons, resurrections, duels, ready checks and battlegrounds have acce
 
 Each alert can be turned off, and each has its own sound, volume, chat line and taskbar flash, with a **Test** button. **Tray Only** keeps an alert off the screen and in the tray. The rest pop up in one spot, which you can place with **Move Alerts**, and a second zone is there if you want to split them. The bell can have its own color, and sliders set how see-through the alerts and the tray are. If you use Grand Compass HUD, Grand Notifier can match its colors and font. It also works on its own.
 
+A short setup opens the first time you log in, with a random test alert to try. Run it again with `/gnot install`.
+
 Open the settings with a right-click on the bell, or through `Esc > Options > AddOns > Grand Notifier`.
 
 ## What the game will not allow

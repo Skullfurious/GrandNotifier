@@ -35,7 +35,7 @@ powershell -ExecutionPolicy Bypass -File ..\deploy.ps1 GrandNotifier
 
 ## Facts
 
-- Slash command: `/gnot`. Saved variables: `GrandNotifierDB`. Optional dependency: `GrandCompassHUD` (theme sync).
+- Slash command: `/gnot` (`/gnot install` runs the setup). Saved variables: `GrandNotifierDB`. Optional dependency: `GrandCompassHUD` (theme sync).
 - Version: `## Version` in `GrandNotifier.toc`; history in `CHANGELOG.txt`.
 
 ## Full deploy

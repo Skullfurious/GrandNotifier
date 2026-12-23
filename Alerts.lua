@@ -41,12 +41,13 @@ function GN.SoundName(key)
   return (soundByKey[key] or soundByKey.none).name
 end
 
--- Plays a sound key on the Master channel, so it is heard with effects turned down. volume is 0 to 100.
+-- Plays a sound key on the Master channel, so it is heard with effects turned down. volume is 0 to 100,
+-- a share of the overall volume.
 -- The client can play its own sounds at any volume but not an addon's files, so a file with quieter copies
 -- (see GN.SOUNDS) plays the nearest one. Returns nothing.
 function GN.Sound(key, volume)
   local s = soundByKey[key]
-  volume = volume or 100
+  volume = (volume or 100) * GN.db.volume / 100 -- its own volume within the overall one
   if not s or volume <= 0 then return end
   if s.file then
     local file = s.file

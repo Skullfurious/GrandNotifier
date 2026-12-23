@@ -34,7 +34,8 @@ Grand Notifier keeps you on top of combat interrupts, incoming casts, whispers, 
 
 1. Copy `GrandNotifier` into `World of Warcraft\_forever_\Interface\AddOns\` and restart the game client.
 2. Enable **Grand Notifier** on the character select screen's AddOns list.
-3. Open settings via `Esc > Options > AddOns > Grand Notifier`, by **right-clicking the bell**, or via the Addon Compartment menu. Use **Move Alerts** in Options to drag the two alert zones, the kick prompt and the cast banner anywhere on screen.
+3. A short setup opens the first time you log in. Run it again with `/gnot install`.
+4. Open settings via `Esc > Options > AddOns > Grand Notifier`, by **right-clicking the bell**, or via the Addon Compartment menu. Use **Move Alerts** in Options to drag the two alert zones, the kick prompt and the cast banner anywhere on screen.
 
 ---
 
@@ -65,6 +66,7 @@ World of Warcraft Forever shields select combat and instance values from addons;
 | `Interrupt.lua` | Kick / stun prompt logic |
 | `Libs/` | LibStub and LibEditMode (unmodified, licence included) |
 | `Tray.lua` | Notification history store, swipeable tray, and bell button |
+| `Setup.lua` | First-run setup window |
 | `Options.lua` | Settings UI (Grand Compass HUD layout) |
 
 ---
