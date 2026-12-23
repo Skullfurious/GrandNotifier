@@ -1,6 +1,7 @@
 Grand Notifier changelog
 
 Unreleased
+- Clicking the bell rings it.
 - A short setup opens the first time: theme and bell color, volume with a random test alert, and which alerts pop up. A sample alert and tray beside it show every change. "/gnot install" runs it again.
 - An overall volume slider, and a "Make Golden" button for the bell, both under Display Settings.
 - Fixed the away alerts getting stuck. They leave when you move, fight or are no longer away, a newer alert can take their place, and Test alerts always fade.
