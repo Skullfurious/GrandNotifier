@@ -190,10 +190,9 @@ local function follow()
   end
 end
 
-local function newCard()
-  local card = table.remove(cardPool)
-  if card then return card end
-  card = CreateFrame("Frame", nil, tray.body)
+-- Builds the look of a card.
+local function drawCard(parent)
+  local card = CreateFrame("Frame", nil, parent)
   card:SetSize(CARD_W, CARD_H)
   GN.Plate(card, 7, 3, false, 0.45, "trayOpacity")
   local lift = card:CreateTexture(nil, "BORDER", nil, -1) -- lightens the card against the panel
@@ -222,6 +221,13 @@ local function newCard()
   card.text = text("text", 11, -42, 256)
   card.age = card:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   card.age:SetPoint("TOPRIGHT", -8, -8)
+  return card
+end
+
+local function newCard()
+  local card = table.remove(cardPool)
+  if card then return card end
+  card = drawCard(tray.body)
   card:EnableMouse(true)
   card:SetScript("OnMouseDown", GN.Guard("card press", press))
   card:SetScript("OnMouseUp", function(self)
@@ -534,6 +540,7 @@ end
 -- look for it, and an ordinary minimap button. GN.db.iconStyle picks one.
 
 local buttons = {} -- bell and minimap
+local sampleBells = {} -- bells drawn in previews
 
 -- The bell's colour: the player's own choice, else the theme's accent.
 function GN.BellColor()
@@ -544,6 +551,7 @@ end
 -- Colours both bells.
 function GN.PaintBell()
   for _, b in pairs(buttons) do b.art:SetVertexColor(GN.BellColor()) end
+  for _, art in ipairs(sampleBells) do art:SetVertexColor(GN.BellColor()) end
 end
 
 local MEDIA = "Interface\\AddOns\\GrandNotifier\\media\\"
@@ -557,6 +565,48 @@ local function setFrame(art, index)
 end
 
 local REST = 6 -- the frame of the idle shine the bell rests on, and where its loop starts
+
+-- A still picture of the tray with a few made-up cards and the bell, for the setup window. It has its own
+-- frames, so the real history is neither shown nor changed. Returns it.
+function GN.SampleTray(parent, height)
+  local f = CreateFrame("Frame", nil, parent)
+  f:SetSize(WIDTH, height)
+  GN.Plate(f, 18, 14, true, nil, "trayOpacity")
+  local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  GN.Text(title, "accent", 16)
+  title:SetPoint("TOPLEFT", 14, -16)
+  title:SetText("Notifications")
+  local bell = f:CreateTexture(nil, "ARTWORK")
+  bell:SetSize(36, 36)
+  bell:SetPoint("TOPRIGHT", -12, -6)
+  bell:SetTexture(SHINE)
+  setFrame(bell, REST)
+  bell:SetVertexColor(GN.BellColor())
+  sampleBells[#sampleBells + 1] = bell
+  local rule = CreateFrame("Frame", nil, f)
+  rule:SetPoint("TOPLEFT", 60, -HEADER + 3)
+  rule:SetPoint("TOPRIGHT", -60, -HEADER + 3)
+  rule:SetHeight(1)
+  GN.Rule(rule, 46)
+  local head = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  GN.Text(head, "accent", 11)
+  head:SetPoint("TOPLEFT", 14, -(HEADER + 4))
+  head:SetText("Today")
+  local entries = {
+    { key = "auctionSold", who = "Linen Cloth", text = "About 1s 90c after the cut", new = true },
+    { key = "whisper", who = "Somebody", text = "Are you still selling that?", new = true },
+    { key = "mail", who = "You've got mail!", text = "From a friend" },
+  }
+  for i, entry in ipairs(entries) do
+    for _, c in ipairs(GN.CATEGORIES) do
+      if c.key == GN.byKey[entry.key].category then entry.icon = c.icon end
+    end
+    local card = drawCard(f)
+    card:SetPoint("TOPLEFT", 10, -(HEADER + HEAD_H + (i - 1) * (CARD_H + GAP)))
+    fill(card, entry)
+  end
+  return f
+end
 
 local animator = CreateFrame("Frame")
 -- playing is the sheet in motion, first the frame it started at, shown the frame last reached (not wrapped).

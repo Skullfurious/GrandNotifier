@@ -322,6 +322,31 @@ function GN.Dismiss(group)
   layout()
 end
 
+-- Fills a sample alert with a whisper.
+local function whisperSample(t, who, text)
+  for _, c in ipairs(GN.CATEGORIES) do
+    if c.key == "social" then
+      t.frame:SetColorTexture(c.color[1], c.color[2], c.color[3], 1)
+      t.icon:SetTexture(c.icon)
+    end
+  end
+  t.title:SetText("Whisper")
+  t.who:SetText(who)
+  t.text:SetText(text)
+end
+
+-- A sample alert that belongs to parent, never fades and ignores the mouse. Returns it; Set(who, text)
+-- changes its words.
+function GN.SampleAlert(parent)
+  local t = create()
+  t:SetParent(parent)
+  t:SetFrameStrata(parent:GetFrameStrata()) -- real alerts pass in front of it
+  t:EnableMouse(false)
+  t.stay, t.Set = true, whisperSample
+  t:Show()
+  return t
+end
+
 local sample -- the one theme preview, kept out of the alert stack
 local ROOM = 390 -- width it needs beside the settings, line ends included
 
@@ -342,15 +367,7 @@ function GN.Preview(theme, host)
   else
     t:SetPoint("BOTTOM", host, "BOTTOM", 0, 56)
   end
-  for _, c in ipairs(GN.CATEGORIES) do
-    if c.key == "social" then
-      t.frame:SetColorTexture(c.color[1], c.color[2], c.color[3], 1)
-      t.icon:SetTexture(c.icon)
-    end
-  end
-  t.title:SetText("Whisper")
-  t.who:SetText("Theme preview")
-  t.text:SetText(theme)
+  whisperSample(t, "Theme preview", theme)
   t.left = GN.db.duration
   t:SetAlpha(1)
   t:Show()

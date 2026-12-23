@@ -1,10 +1,12 @@
 local _, GN = ...
 
--- The setup window: three short pages in the style of Grand Compass HUD's tour. It opens by itself once and
+-- The setup window: three short pages in the style of Grand Compass HUD's tour, with a sample alert and
+-- tray beside them that follow every change. It opens by itself once and
 -- changes only what the player picks. Closing it in any way counts as done (db.setupDone).
 
 local ui = GN.ui
 local W, H = 540, 380
+local SIDE, SPACE, ALERT_H = 360, 28, 72 -- the preview column: its width, the gaps around it, the alert
 local GOLD, GREY = { 1, 0.82, 0 }, { 0.65, 0.65, 0.65 }
 
 local frame, current = nil, 1
@@ -47,7 +49,6 @@ local function buildLook(p)
     GN.ApplyTheme()
     GN.PaintBell()
     ui.refreshAll()
-    GN.Preview(GN.db.theme, frame)
   end
   drop:SetScript("OnClick", GN.Guard("setup theme", function()
     local selected = 1
@@ -58,9 +59,11 @@ local function buildLook(p)
   end))
   ui.tip(drop, "Theme", "Match compass follows Grand Compass HUD, when you have it.")
   refreshers[#refreshers + 1] = function() value:SetText(GN.db.theme) end
-  setting(p, "Alert Background", -138, { 10, 100, 5 }, "alertOpacity", "Lower is more see-through. Let go to see a sample.",
-    function() GN.ApplyTheme(true) end, function() GN.Preview(GN.db.theme, frame) end)
-  refreshers[#refreshers + 1] = ui.bellColor(p, 24, -182)
+  setting(p, "Alert Background", -138, { 10, 100, 5 }, "alertOpacity", "Lower is more see-through. Watch the sample alert.",
+    function() GN.ApplyTheme(true) end)
+  setting(p, "Tray Background", -168, { 10, 100, 5 }, "trayOpacity", "The same for the tray.",
+    function() GN.ApplyTheme(true) end)
+  refreshers[#refreshers + 1] = ui.bellColor(p, 24, -212)
 end
 
 local lastTest
@@ -141,11 +144,12 @@ local function build()
   local f = CreateFrame("Frame", "GrandNotifierSetup", UIParent)
   frame = f
   f:SetSize(W, H)
-  f:SetPoint("CENTER", 0, -100) -- clear of the alerts, so tests can be seen
+  f:SetPoint("CENTER", -(SIDE + SPACE) / 2, -100) -- centred together with the previews
   f:SetFrameStrata("DIALOG")
   f:SetToplevel(true)
   f:SetMovable(true)
   f:SetClampedToScreen(true)
+  f:SetClampRectInsets(0, SIDE + SPACE + 18, 0, 0) -- keeps the previews on screen too
   f:EnableMouse(true)
   f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", f.StartMoving)
@@ -158,6 +162,13 @@ local function build()
   close:SetPoint("TOPRIGHT", -2, -4)
   ui.rule(f, 20, -40, W - 40)
   ui.rule(f, 20, -(H - 56), W - 40)
+  -- The previews are part of the window: they open, move and close with it.
+  local alert = GN.SampleAlert(f)
+  alert:ClearAllPoints()
+  alert:SetPoint("TOPLEFT", f, "TOPRIGHT", SPACE, 0)
+  refreshers[#refreshers + 1] = function() alert:Set("Somebody", "Theme: " .. GN.db.theme) end
+  local tray = GN.SampleTray(f, H - ALERT_H - SPACE)
+  tray:SetPoint("TOP", alert, "BOTTOM", 0, -SPACE)
   f.list = ui.buildList(f)
   f.back = ui.button(f, "Back", 20, -(H - 44), 100, function() go(current - 1) end)
   f.next = ui.button(f, "Next", W - 140, -(H - 44), 120, function()
