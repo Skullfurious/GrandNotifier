@@ -1,6 +1,7 @@
 Grand Notifier changelog
 
 Unreleased
+- Group and guild invites: the game's own window is hidden while the alert's buttons can answer it. It comes back in combat or when you close the alert. There is a switch under Display Settings.
 - Clicking the bell rings it.
 - A short setup opens the first time: theme and bell color, volume with a random test alert, and which alerts pop up. A sample alert and tray beside it show every change. "/gnot install" runs it again.
 - An overall volume slider, and a "Make Golden" button for the bell, both under Display Settings.

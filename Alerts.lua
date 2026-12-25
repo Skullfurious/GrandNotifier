@@ -155,7 +155,7 @@ local function questions()
   local found, base = {}, UIParent:GetEffectiveScale()
   for _, name in ipairs(QUESTIONS) do
     local f = _G[name]
-    if type(f) == "table" and GN.Yes(GN.Call(f.IsShown, f)) then
+    if type(f) == "table" and GN.Yes(GN.Call(f.IsShown, f)) and not GN.Covered(f) then
       local l, b, w, h = GN.Call(f.GetRect, f)
       local s = GN.Call(f.GetEffectiveScale, f)
       if number(l) and number(b) and number(w) and number(h) and number(s) and base > 0 then
@@ -415,7 +415,7 @@ function GN.Notify(key, who, text, force, quiet, icon, group, soft)
       return true
     end
     t.group, t.area, t.stay = group, area, cfg.stay and not (quiet or force) -- a test always fades
-    t.ask, t.asking, t.sample = def.ask, false, force and def.ask ~= nil
+    t.ask, t.asking, t.sample, t.replaces = def.ask, false, force and def.ask ~= nil, def.replaces
     t.count = again and (t.count or 1) + 1 or 1
     t.frame:SetColorTexture(category.color[1], category.color[2], category.color[3], 1)
     t.icon:SetTexture(icon or category.icon)
@@ -429,6 +429,12 @@ function GN.Notify(key, who, text, force, quiet, icon, group, soft)
     t:SetAlpha(1)
     t:Show()
     layout()
+    -- The game may open its window just after this, so look again on the next frame.
+    if def.ask then
+      C_Timer.After(0, GN.Guard("alert buttons", function()
+        if t:IsShown() then GN.UpdateButtons(t) end
+      end))
+    end
   end
   if not quiet then effects() end
   return true

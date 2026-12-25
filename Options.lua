@@ -586,6 +586,8 @@ local function buildDisplay(view, f)
     if window then window:Hide() end
     GN.StartSetup()
   end), "Run Setup", "Opens the first-run setup again. Nothing is reset. /gnot install does the same.")
+  view.hideInvites = check(f, "Hide the Game's Group and Guild Invite Windows", 230, -392, function(state) GN.db.hideInvites = state end)
+  tip(view.hideInvites, "Invite Windows", "Our alert takes the place of the game's window. In combat, or if you close the alert, the game's window comes back.")
 end
 
 -- Switches every notification on or off.
@@ -668,6 +670,7 @@ local function refresh(view)
   view.style:SetText(GN.db.iconStyle == "minimap" and "Icon: Minimap button" or "Icon: Floating bell")
   view.theme:SetText(GN.db.theme)
   view.bellColor()
+  view.hideInvites:SetChecked(GN.db.hideInvites)
   view.move:SetText(GN.Unlocked() and "Lock Alerts" or "Move Alerts")
   view.errors:SetShown(#GN.errors > 0)
 end

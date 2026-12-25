@@ -14,9 +14,59 @@ local sets = {} -- alert frame -> its two buttons
 local pool = {} -- all sets, for combat
 
 -- Declares how to find the two buttons in the game's window for a notification. find returns the accept
--- button and the decline button (either may be nil), or nothing while the window is closed.
-local function ask(key, find)
-  GN.byKey[key].ask = find
+-- button, the decline button (either may be nil) and the window, or nothing while the window is closed.
+-- replaces says that the alert stands in for the window, which is then kept out of sight.
+local function ask(key, find, replaces)
+  GN.byKey[key].ask, GN.byKey[key].replaces = find, replaces
+end
+
+-- The game's windows that an alert stands in for: window -> { alert, alpha, the parts that took the mouse }.
+-- Closing such a window counts as declining, so it stays open, unseen and out of the mouse's reach, for our
+-- buttons to press.
+local covered, hooked = {}, {}
+
+-- True while window is kept out of sight.
+function GN.Covered(window)
+  return covered[window] ~= nil
+end
+
+-- Gives a window back as it was.
+local function reveal(window)
+  local was = covered[window]
+  if not was then return end
+  covered[window] = nil
+  GN.Call(window.SetAlpha, window, was.alpha)
+  for _, part in ipairs(was.mouse) do GN.Call(part.EnableMouse, part, true) end
+end
+
+-- Keeps window out of sight while alert t stands in for it.
+local function cover(t, window, yes, no)
+  if covered[window] then
+    covered[window].alert = t
+    return
+  end
+  local alpha = GN.Call(window.GetAlpha, window)
+  if GN.Secret(alpha) or type(alpha) ~= "number" then return end
+  if not hooked[window] then
+    hooked[window] = true
+    window:HookScript("OnHide", GN.Guard("invite window", reveal)) -- the client uses the frame again for other questions
+  end
+  local was = { alert = t, alpha = alpha, mouse = {} }
+  covered[window] = was
+  for _, part in pairs({ window, yes, no, window.CloseButton }) do
+    if type(part) == "table" and GN.Yes(GN.Call(part.IsMouseEnabled, part)) then
+      was.mouse[#was.mouse + 1] = part
+      GN.Call(part.EnableMouse, part, false)
+    end
+  end
+  GN.Call(window.SetAlpha, window, 0)
+end
+
+-- Gives back whatever alert t was standing in for.
+local function uncover(t)
+  for window, was in pairs(covered) do
+    if was.alert == t then reveal(window) end
+  end
 end
 
 -- The two buttons of a shown pop-up of one of the given kinds.
@@ -28,7 +78,7 @@ local function popup(...)
       local f = _G["StaticPopup" .. i]
       if type(f) == "table" and GN.Yes(GN.Call(f.IsShown, f)) and not GN.Secret(f.which) and f.which and kinds[f.which] then
         return GN.Call(f.GetButton, f, 1) or _G["StaticPopup" .. i .. "Button1"],
-          GN.Call(f.GetButton, f, 2) or _G["StaticPopup" .. i .. "Button2"]
+          GN.Call(f.GetButton, f, 2) or _G["StaticPopup" .. i .. "Button2"], f
       end
     end
   end
@@ -39,11 +89,14 @@ local function visible(f)
   return type(f) == "table" and GN.Yes(GN.Call(f.IsVisible, f)) and f or nil
 end
 
-ask("partyInvite", popup("PARTY_INVITE"))
+ask("partyInvite", popup("PARTY_INVITE"), true)
 ask("duel", popup("DUEL_REQUESTED"))
 ask("resurrect", popup("RESURRECT", "RESURRECT_NO_SICKNESS", "RESURRECT_NO_TIMER"))
 ask("summon", popup("CONFIRM_SUMMON", "CONFIRM_SUMMON_SCENARIO", "CONFIRM_SUMMON_STARTING_AREA"))
-ask("guildInvite", function() return visible(GuildInviteFrameJoinButton), visible(GuildInviteFrameDeclineButton) end)
+ask("guildInvite", function()
+  local yes, no = visible(GuildInviteFrameJoinButton), visible(GuildInviteFrameDeclineButton)
+  return yes, no, (yes or no) and GuildInviteFrame
+end, true)
 ask("readyCheck", function() return visible(ReadyCheckFrameYesButton), visible(ReadyCheckFrameNoButton) end)
 ask("pvpQueue", function()
   local f = PVPReadyDialog
@@ -91,6 +144,7 @@ end
 -- Puts away the buttons of alert t. Combat already did so when it has started.
 function GN.HideButtons(t)
   t.width(280)
+  uncover(t)
   local set = sets[t]
   if not set or InCombatLockdown() then return end
   for _, b in ipairs(set) do b:Hide() end
@@ -101,7 +155,8 @@ end
 function GN.UpdateButtons(t)
   if not t.ask then return end
   local found = {}
-  found[1], found[2] = t.ask()
+  local window
+  found[1], found[2], window = t.ask()
   local open = found[1] ~= nil or found[2] ~= nil
   if t.asking and not open then t.left = math.min(t.left, 0.6) end -- answered or withdrawn
   t.asking = open
@@ -124,10 +179,17 @@ function GN.UpdateButtons(t)
     b:SetShown(t.sample or found[i] ~= nil)
     b:SetAlpha((t.sample or GN.Yes(GN.Call(found[i] and found[i].IsEnabled, found[i]))) and 1 or 0.4)
   end
+  -- Only when both answers can be given here is the game's window redundant.
+  if t.replaces and GN.db.hideInvites and window and found[1] and found[2] then
+    cover(t, window, found[1], found[2])
+  else
+    uncover(t)
+  end
 end
 
--- This event comes just before the client locks secure frames.
+-- This event comes just before the client locks secure frames. Our buttons go, so the game's windows return.
 GN.On("PLAYER_REGEN_DISABLED", function()
+  for window in pairs(covered) do reveal(window) end
   for _, set in ipairs(pool) do
     for _, b in ipairs(set) do b:Hide() end
   end
