@@ -1,15 +1,35 @@
 ## Interface: 16001
 ## Title: Grand Notifier
 ## Notes: Alerts for whispers, auctions, PvP, being targeted, and casts you can interrupt or stun.
+## Notes-deDE: Meldet Flüsternachrichten, Auktionen, PvP, Gegner, die dich anvisieren, und Zauber, die du unterbrechen oder per Betäubung stoppen kannst.
+## Notes-esES: Alertas de susurros, subastas, JcJ, enemigos que te tienen como objetivo y lanzamientos que puedes interrumpir con un corte o un aturdimiento.
+## Notes-frFR: Alertes pour les chuchotements, l'hôtel des ventes, le JcJ, les ennemis qui vous ciblent et les incantations à interrompre ou à stopper par un étourdissement.
+## Notes-koKR: 귓속말, 경매, PvP, 나를 대상으로 지정한 적, 차단하거나 기절시켜 끊을 수 있는 시전을 알려 줍니다.
+## Notes-ptBR: Alertas de sussurros, leilões, JxJ, inimigos que têm você como alvo e lançamentos que você pode interromper ou parar com um atordoamento.
+## Notes-ruRU: Оповещения о личных сообщениях, аукционе, PvP, выборе вас целью и заклинаниях, которые можно прервать или сбить оглушением.
+## Notes-zhCN: 提醒你注意密语、拍卖、PvP、被敌人选为目标，以及可以打断或用昏迷阻止的施法。
+## Notes-zhTW: 提醒你注意悄悄話、拍賣、PvP、被敵人選為目標，以及可以中斷或用昏迷阻止的施法。
 ## Author: skullfurious
 ## Version: 0.2.0
 ## SavedVariables: GrandNotifierDB
-## OptionalDeps: GrandCompassHUD
+## OptionalDeps: GrandCreatorKit, GrandCompassHUD
 ## IconTexture: Interface\AddOns\GrandNotifier\media\bell_icon.tga
 ## AddonCompartmentFunc: GrandNotifier_Click
 
 Libs\LibStub\LibStub.lua
 Libs\LibEditMode\embed.xml
+
+Locales\Setup.lua
+Locales\Locale.lua
+Locales\deDE.lua
+Locales\esES.lua
+Locales\frFR.lua
+Locales\koKR.lua
+Locales\ptBR.lua
+Locales\ruRU.lua
+Locales\zhCN.lua
+Locales\zhTW.lua
+ThemeKit.lua
 
 Core.lua
 Themes.lua

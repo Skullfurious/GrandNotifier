@@ -3,19 +3,22 @@ local _, GN = ...
 -- Says when someone wins an item with Need that looks wrong for their class, and why. It reads the game's
 -- loot history and tells only you. It is a guess from class rules: a player can have a good reason.
 
+local L, LocKey = GN.L, GN.LocKey
+
 GN.Define({
   key = "ninja", category = "group", title = "Possible ninja loot",
   help = "Someone else won an item with Need that their class cannot use or rarely wants, or needed it for an off spec. The reason is a guess from class rules, and only you see it.",
   on = true, sound = "ping", chat = false, flash = false,
   test = function()
-    GN.Notify("ninja", "Somebody won Shadow Hood", "Rogue needed cloth, usually wears leather", true)
+    GN.Notify("ninja", L["Somebody won Shadow Hood"], L["Rogue needed cloth, usually wears leather"], true)
   end,
 })
 
 -- Item classes and subclasses, as the client numbers them.
 local WEAPON, ARMOR = 2, 4
 local CLOTH, SHIELD = 1, 6
-local MATERIAL = { "cloth", "leather", "mail", "plate" }
+-- Cloth is never named in a reason, so it is not translated.
+local MATERIAL = { "cloth", LocKey("leather"), LocKey("mail"), LocKey("plate") }
 
 -- The heaviest armour each class ever learns, and what it usually wears.
 local HEAVIEST = { MAGE = 1, PRIEST = 1, WARLOCK = 1, ROGUE = 2, DRUID = 2, HUNTER = 3, SHAMAN = 3, WARRIOR = 4, PALADIN = 4 }
@@ -27,9 +30,13 @@ local RELICS = { [7] = "PALADIN", [8] = "DRUID", [9] = "SHAMAN" }
 local ANYONE = { INVTYPE_CLOAK = true, INVTYPE_NECK = true, INVTYPE_FINGER = true, INVTYPE_TRINKET = true,
   INVTYPE_BODY = true, INVTYPE_TABARD = true, INVTYPE_HOLDABLE = true }
 
-local WEAPONS = { [0] = "one-handed axes", [1] = "two-handed axes", [2] = "bows", [3] = "guns", [4] = "one-handed maces",
-  [5] = "two-handed maces", [6] = "polearms", [7] = "one-handed swords", [8] = "two-handed swords", [10] = "staves",
-  [13] = "fist weapons", [15] = "daggers", [16] = "thrown weapons", [18] = "crossbows", [19] = "wands" }
+local WEAPONS = {
+  [0] = LocKey("one-handed axes"), [1] = LocKey("two-handed axes"), [2] = LocKey("bows"),
+  [3] = LocKey("guns"), [4] = LocKey("one-handed maces"), [5] = LocKey("two-handed maces"),
+  [6] = LocKey("polearms"), [7] = LocKey("one-handed swords"), [8] = LocKey("two-handed swords"),
+  [10] = LocKey("staves"), [13] = LocKey("fist weapons"), [15] = LocKey("daggers"),
+  [16] = LocKey("thrown weapons"), [18] = LocKey("crossbows"), [19] = LocKey("wands"),
+}
 
 -- The weapons each class can learn. Where Classic, Forever and later versions differ, the weapon is listed,
 -- so a change in Forever leads to a missed case and never to a wrong one.
@@ -65,29 +72,29 @@ local function stats(link)
   return fighter, caster
 end
 
--- Why Need looks wrong for class on this item, or nil. offSpec is true when the roll was marked off spec.
+-- Why Need looks wrong for class on this item, in the language in use, or nil. offSpec is true when the roll was marked off spec.
 function GN.LootReason(class, link, offSpec)
   if not HEAVIEST[class] then return end
   local name = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[class] or class:sub(1, 1) .. class:sub(2):lower()
   local _, _, _, slot, _, kind, sub = GN.Call(C_Item and C_Item.GetItemInfoInstant, link)
   local fighter, caster = stats(link)
   if kind == WEAPON and WEAPONS[sub] and not CAN_USE[class][sub] then
-    return name .. " cannot use " .. WEAPONS[sub]
+    return L["%s cannot use %s"]:format(name, L[WEAPONS[sub]])
   elseif kind == ARMOR then
-    if sub == SHIELD and not SHIELDS[class] then return name .. " cannot use shields" end
-    if RELICS[sub] and RELICS[sub] ~= class then return name .. " cannot use this relic" end
+    if sub == SHIELD and not SHIELDS[class] then return L["%s cannot use shields"]:format(name) end
+    if RELICS[sub] and RELICS[sub] ~= class then return L["%s cannot use this relic"]:format(name) end
     if MATERIAL[sub] and not ANYONE[slot] then
-      if sub > HEAVIEST[class] then return name .. " cannot wear " .. MATERIAL[sub] end
+      if sub > HEAVIEST[class] then return L["%s cannot wear %s"]:format(name, L[MATERIAL[sub]]) end
       if sub == CLOTH and NO_CLOTH[class] and not fighter then
-        return name .. " needed cloth, usually wears " .. MATERIAL[HEAVIEST[class]]
+        return L["%s needed cloth, usually wears %s"]:format(name, L[MATERIAL[HEAVIEST[class]]])
       end
     end
   end
   if fighter ~= nil then
-    if FIGHTER[class] and caster and not fighter then return name .. " needed an item with only caster stats" end
-    if CASTER[class] and fighter and not caster then return name .. " needed an item with only fighter stats" end
+    if FIGHTER[class] and caster and not fighter then return L["%s needed an item with only caster stats"]:format(name) end
+    if CASTER[class] and fighter and not caster then return L["%s needed an item with only fighter stats"]:format(name) end
   end
-  if offSpec then return name .. " needed it for an off spec" end
+  if offSpec then return L["%s needed it for an off spec"]:format(name) end
 end
 
 local judged = {}
@@ -117,10 +124,14 @@ local function judge(encounter, key, again)
   for _, roll in ipairs(type(drop.rollInfos) == "table" and drop.rollInfos or {}) do
     if not roll.isWinner and (roll.state == states.NeedMainSpec or roll.state == states.NeedOffSpec) then beaten = beaten + 1 end
   end
-  if beaten > 0 then reason = reason .. (beaten == 1 and ". Beat 1 other Need" or ". Beat " .. beaten .. " other Needs") end
-  local item = link:match("|h%[(.-)%]|h") or "an item"
+  if beaten == 1 then
+    reason = L["%s. Beat 1 other Need"]:format(reason)
+  elseif beaten > 1 then
+    reason = L["%s. Beat %d other Needs"]:format(reason, beaten)
+  end
+  local item = link:match("|h%[(.-)%]|h") or L["an item"]
   local icon = select(5, GN.Call(C_Item and C_Item.GetItemInfoInstant, link))
-  GN.Notify("ninja", winner.playerName .. " won " .. item, reason, false, false, icon)
+  GN.Notify("ninja", L["%s won %s"]:format(winner.playerName, item), reason, false, false, icon)
 end
 
 GN.On("LOOT_HISTORY_UPDATE_DROP", function(encounter, key)

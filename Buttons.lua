@@ -7,9 +7,11 @@ local _, GN = ...
 -- Secure buttons cannot be shown, moved or hidden in combat, and neither can a frame they are attached to,
 -- so they stand on their own over the alert and are put away when combat starts.
 
+local L, LocKey = GN.L, GN.LocKey
+
 local SIZE, STEP = 30, 36
 local ICONS = { "Interface\\RaidFrame\\ReadyCheck-Ready", "Interface\\RaidFrame\\ReadyCheck-NotReady" }
-local FALLBACK = { "Accept", "Decline" }
+local FALLBACK = { LocKey("Accept"), LocKey("Decline") }
 local sets = {} -- alert frame -> its two buttons
 local pool = {} -- all sets, for combat
 
@@ -132,7 +134,7 @@ local function build(t, index)
   b:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     local text = self.target and GN.Call(self.target.GetText, self.target)
-    GameTooltip:SetText(text or FALLBACK[index], 1, 1, 1) -- the words of the game's own button
+    GameTooltip:SetText(text or L[FALLBACK[index]], 1, 1, 1) -- the words of the game's own button
     GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)

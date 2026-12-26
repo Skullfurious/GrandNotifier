@@ -1,78 +1,41 @@
 local _, GN = ...
 
--- Colour themes for the alerts on screen. The palettes are the ones from the author's compass addon (Grand Compass HUD).
--- "Match compass" reads the compass's saved colours and font and never writes to them.
+-- Colour themes for the alerts on screen. The themes themselves are in ThemeKit.lua, which every Grand addon shares; new ones are
+-- made in Grand Creator Kit.
 
-local ARIAL, MORPHEUS = "Fonts\\ARIALN.TTF", "Fonts\\MORPHEUS.ttf"
+local Kit = GN.ThemeKit
 
--- A colour from a six digit hex string.
-local function hex(h)
-  return { tonumber(h:sub(1, 2), 16) / 255, tonumber(h:sub(3, 4), 16) / 255, tonumber(h:sub(5, 6), 16) / 255 }
+-- The theme in use: bg (plate), accent (titles and corner pieces), text, and optionally edge (hairlines, else the accent), font,
+-- alpha and outline. Without a match it follows your faction.
+function GN.Theme() return Kit.Palette(GN.db.theme, GN.db) end
+
+local rooms = setmetatable({}, { __mode = "k" }) -- font string -> { width, height } it has to fit
+
+-- Shrinks a translated text that is too big for its place, down to 60%. English is left as it was laid out.
+-- Give the room once; after that GN.Fit(fs) measures again. height is for wrapped text. Never use it on text
+-- that can be hidden. Returns fs.
+function GN.Fit(fs, width, height)
+  if not (fs and fs.SetTextScale) then return fs end
+  if width then rooms[fs] = { width, height } end
+  local room = rooms[fs]
+  if not room then return fs end
+  fs:SetTextScale(1)
+  if GN.CurrentLocale() == "enUS" then return fs end
+  if room[2] then
+    local scale = 1
+    while scale > 0.6 and fs:GetStringHeight() > room[2] do
+      scale = scale - 0.05
+      fs:SetTextScale(scale)
+    end
+    return fs
+  end
+  local used = fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth() or fs:GetStringWidth()
+  if used > room[1] then fs:SetTextScale(math.max(0.6, room[1] / used)) end
+  return fs
 end
-
--- A theme: bg (plate), accent (titles and corner pieces), text, and optionally edge (hairlines, else the
--- accent), font, alpha and outline.
-local function theme(bg, accent, text, extra)
-  local t = { bg = bg, accent = accent, text = text }
-  for k, v in pairs(extra or {}) do t[k] = v end
-  return t
-end
-
-local FACTION = {
-  Alliance = theme({ 0.05, 0.09, 0.18 }, { 0.96, 0.78, 0.30 }, { 0.92, 0.94, 0.98 }),
-  Horde = theme({ 0.16, 0.05, 0.05 }, { 0.95, 0.72, 0.25 }, { 0.96, 0.91, 0.88 }),
-  Neutral = theme({ 0.08, 0.08, 0.10 }, { 1.00, 0.82, 0.00 }, { 0.95, 0.95, 0.95 }),
-}
-
-local THEMES = {
-  ["Dark"] = theme({ 0.05, 0.05, 0.05 }, { 0.92, 0.92, 0.92 }, { 0.80, 0.80, 0.80 }),
-  ["High Contrast"] = theme({ 0, 0, 0 }, { 1.00, 0.90, 0.00 }, { 1, 1, 1 }, { alpha = 1 }),
-  ["Assassins"] = theme({ 0.95, 0.94, 0.89 }, { 0.10, 0.20, 0.45 }, { 0.12, 0.12, 0.16 }, { outline = false }),
-  ["Alliance"] = theme({ 0.04, 0.10, 0.25 }, { 1.00, 0.82, 0.20 }, { 0.90, 0.93, 1.00 }),
-  ["Horde"] = theme({ 0.25, 0.04, 0.04 }, { 0.96, 0.32, 0.24 }, { 0.95, 0.85, 0.80 }),
-  ["UNSC"] = theme({ 0.08, 0.10, 0.07 }, { 1.00, 0.72, 0.15 }, { 0.78, 0.85, 0.70 }, { font = ARIAL }),
-  ["Nordic"] = theme({ 0.12, 0.15, 0.18 }, { 0.55, 0.70, 0.78 }, { 0.82, 0.87, 0.90 }, { font = ARIAL }),
-  ["Azeroth"] = theme({ 0.28, 0.20, 0.10 }, { 1.00, 0.82, 0.00 }, { 0.95, 0.88, 0.70 }, { font = MORPHEUS }),
-  ["Pink"] = theme({ 0.35, 0.10, 0.25 }, { 1.00, 0.50, 0.75 }, { 1.00, 0.90, 0.95 }),
-  ["Tactical"] = theme({ 0.04, 0.12, 0.05 }, { 0.30, 1.00, 0.30 }, { 0.70, 1.00, 0.70 }, { font = ARIAL }),
-  ["Frost"] = theme({ 0.05, 0.12, 0.20 }, { 0.45, 0.80, 1.00 }, { 0.85, 0.95, 1.00 }),
-  ["Ember"] = theme({ 0.18, 0.06, 0.02 }, { 1.00, 0.55, 0.15 }, { 1.00, 0.90, 0.80 }),
-  ["Catppuccin"] = theme({ 0.118, 0.118, 0.180 }, { 0.796, 0.651, 0.969 }, { 0.804, 0.839, 0.957 }),
-  ["Tokyo Night"] = theme({ 0.102, 0.106, 0.149 }, { 0.478, 0.635, 0.969 }, { 0.753, 0.792, 0.961 }),
-  ["Rose Pine"] = theme(hex("191724"), hex("f6c177"), hex("e0def4")),
-  ["Gruvbox"] = theme(hex("282828"), hex("fe8019"), hex("ebdbb2")),
-  ["Dracula"] = theme(hex("282a36"), hex("bd93f9"), hex("f8f8f2")),
-  ["Kanagawa"] = theme(hex("1f1f28"), hex("e6c384"), hex("dcd7ba"), { font = ARIAL }),
-  ["Everforest"] = theme(hex("2d353b"), hex("a7c080"), hex("d3c6aa")),
-  ["Synthwave"] = theme(hex("140a2a"), hex("ff2e97"), hex("c8f4ff")),
-}
-
-GN.THEME_NAMES = { "Match compass", "Default", "Dark", "High Contrast", "Assassins", "Alliance", "Horde", "UNSC",
-  "Nordic", "Azeroth", "Pink", "Tactical", "Frost", "Ember", "Catppuccin", "Tokyo Night", "Rose Pine", "Gruvbox",
-  "Dracula", "Kanagawa", "Everforest", "Synthwave" }
-
--- True when c looks like a saved colour.
-local function colour(c)
-  return type(c) == "table" and type(c[1]) == "number" and type(c[2]) == "number" and type(c[3]) == "number"
-end
-
--- The compass's current look, or nil when it is not installed or its settings are not readable.
-local function compass()
-  local db = GrandCompassHUDDB or CHUDDB -- CHUDDB: its name before the rename
-  if type(db) ~= "table" then return end
-  local bg = db.bgMode == "solid" and db.bgSolid or db.bgCenter
-  if not (colour(bg) and colour(db.cardinalColor) and colour(db.textColor)) then return end
-  local font = type(db.fontPath) == "string" and db.fontPath ~= "" and db.fontPath or nil
-  local edge = colour(db.edgeColor) and db.edgeColor or nil
-  return theme(bg, db.cardinalColor, db.textColor, { font = font, edge = edge })
-end
-
--- The theme in use. "Default", and "Match compass" without a compass, follow your faction.
-function GN.Theme()
-  local name = GN.db.theme
-  local t = name == "Match compass" and compass() or THEMES[name]
-  return t or FACTION[GN.Call(UnitFactionGroup, "player") or "Neutral"] or FACTION.Neutral
-end
+GN.OnLocaleChange(function()
+  for fs in pairs(rooms) do GN.Fit(fs) end
+end)
 
 local plates, texts = {}, {}
 
@@ -103,9 +66,7 @@ end
 local function paintText(entry, t)
   local fs, role = entry.fs, entry.role
   local flags = role == "plain" and "OUTLINE" or "" -- an outline crowds small text on themed plates
-  if fs:SetFont(t.font or STANDARD_TEXT_FONT, entry.size, flags) == false then
-    fs:SetFont(STANDARD_TEXT_FONT, entry.size, flags)
-  end
+  GN.LocFont(fs, t.font, entry.size, flags)
   local c = role == "plain" and { 1, 1, 1 } or role == "danger" and { 1, 0.38, 0.32 } or t[role]
   fs:SetTextColor(c[1], c[2], c[3])
   -- A drop shadow instead, except on plain text (outlined) and themes that ask for flat text.
@@ -255,3 +216,20 @@ function GN.ApplyTheme(force)
   for _, entry in ipairs(texts) do paintText(entry, t) end
   for _, fn in ipairs(hooks) do fn(t) end
 end
+
+Kit.Connect({
+  id = "GrandNotifier", title = "Grand Notifier",
+  Get = function() return GN.db.theme end,
+  Set = function(id)
+    GN.db.theme = id
+    GN.ApplyTheme()
+    Kit.Picked(id)
+    if GN.RefreshOptions then GN.RefreshOptions() end
+  end,
+  Store = function() return GN.db end,
+  Refresh = function()
+    if not GN.db then return end
+    GN.ApplyTheme()
+    if GN.RefreshOptions then GN.RefreshOptions() end
+  end,
+})

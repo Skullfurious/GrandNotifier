@@ -77,7 +77,8 @@ GN.CATEGORIES = {
   { key = "character", name = "Character", icon = "Interface\\Icons\\INV_Misc_Bag_08", color = { 0.45, 0.85, 0.45 } },
 }
 
--- Adds a notification to the catalogue. def holds key, category, title, help and the defaults
+-- Adds a notification to the catalogue. def holds key, category, title, help (both in English, looked up in
+-- L when shown) and the defaults
 -- on, sound (a sound key), chat and flash. show is the zone its alert appears in: "center" (zone 1) or
 -- "side" (zone 2). tray keeps it off the screen, in the tray only. stay keeps the alert up until it is clicked. own marks one that draws its own frame, which is
 -- switched by the screen setting. Returns nothing.
@@ -113,7 +114,7 @@ GN.On("ADDON_LOADED", function(name)
   local old = rev < 2
   if old then GrandNotifierDB.alertOpacity, GrandNotifierDB.trayOpacity = nil, nil end
   local db = fill(GrandNotifierDB, { enabled = true, theme = "Match compass", minimap = true, iconStyle = "bell", bellSize = 100, minimapAngle = 215, duration = 6, durability = 25, bagSlots = 2, maxAlerts = 3,
-    hideInvites = true, volume = 100, alertOpacity = 75, trayOpacity = 90 })
+    hideInvites = true, volume = 100, bellVolume = 25, bellSound = "bellDesk", alertOpacity = 75, trayOpacity = 90, language = "auto" })
   db.rev = 3
   db.alerts = fill(db.alerts, {})
   db.positions = fill(db.positions, {})
@@ -143,4 +144,5 @@ GN.On("ADDON_LOADED", function(name)
   end
   GrandNotifierDB = db
   GN.db = db
+  GN.ApplyLocale()
 end)

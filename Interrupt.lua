@@ -5,6 +5,8 @@ local _, GN = ...
 -- The client hides whether another unit's cast can be interrupted. A widget can still turn that answer
 -- into visibility, so the KICK label is hidden on such casts and the STUN label shows in its place.
 
+local L = GN.L
+
 -- Rank 1 spell IDs; the highest rank you know is found by name.
 local KICKS = { 1766, 6552, 72, 2139, 8042, 15487, 16979, 19244 } -- Kick, Pummel, Shield Bash, Counterspell, Earth Shock, Silence, Feral Charge, Spell Lock
 local STUNS = { 853, 408, 1833, 1776, 5211, 12809, 20549, 20252, 19577, 19503 } -- Hammer of Justice, Kidney Shot, Cheap Shot, Gouge, Bash, Concussion Blow, War Stomp, Intercept, Intimidation, Scatter Shot
@@ -69,9 +71,9 @@ local function ready(kind, unit)
       local inRange = GN.Call(C_Spell.IsSpellInRange, spell.id, unit)
       local note
       if GN.Yes(noPower) then
-        note = "not enough resource"
+        note = L["not enough resource"]
       elseif not GN.Secret(inRange) and inRange == false then
-        note = "out of range"
+        note = L["out of range"]
       end
       -- Unusable for another reason (stance, stealth, combo points): leave it out.
       if note then
@@ -149,7 +151,7 @@ local function build()
   local tag = prompt.tag:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   GN.Text(tag, "plain", 11)
   tag:SetPoint("CENTER", prompt, "BOTTOM", 0, 11) -- over the cast bar
-  tag:SetText("CAST ON YOU")
+  GN.LocText(tag, "CAST ON YOU")
   prompt.icon = prompt:CreateTexture(nil, "ARTWORK")
   prompt.icon:SetSize(32, 32)
   prompt.icon:SetPoint("TOPLEFT", 4, -4)
@@ -187,7 +189,7 @@ local shownUnit, sounded, stale = nil, {}, true
 local function paint(f, verb, spell, note, castName)
   if not spell then f:Hide() return end
   -- The client formats the text itself, which a hidden name allows.
-  if not pcall(f.head.SetFormattedText, f.head, "%s: %s", verb, castName) then f.head:SetText(verb) end
+  if not pcall(f.head.SetFormattedText, f.head, L["%s: %s"], verb, castName) then f.head:SetText(verb) end
   f.icon:SetTexture(GN.Call(C_Spell and C_Spell.GetSpellTexture, spell.id))
   f.note:SetText(note or "")
   f:SetAlpha(1)
@@ -220,8 +222,8 @@ local function show(unit, cast)
   if not (kick or stun) then return false end
 
   local p = build()
-  paint(p.kick, "KICK", kick, kickNote, cast.name)
-  paint(p.stun, "STUN", stun, stunNote, cast.name)
+  paint(p.kick, L["KICK"], kick, kickNote, cast.name)
+  paint(p.stun, L["STUN"], stun, stunNote, cast.name)
   p:SetAlpha(1)
   if hidden and kick then
     -- One of the two labels ends up visible: KICK when the cast can be interrupted, STUN when not.
@@ -305,7 +307,7 @@ GN.Define({
   test = function()
     local p = build()
     tint()
-    paint(p.kick, "KICK", { id = 6552 }, nil, "Frostbolt") -- 6552 is Pummel
+    paint(p.kick, L["KICK"], { id = 6552 }, nil, L["Frostbolt"]) -- 6552 is Pummel
     p.stun:Hide()
     p.icon:SetTexture("Interface\\Icons\\Spell_Frost_FrostBolt02")
     p.bar:SetMinMaxValues(0, 1)
@@ -351,5 +353,5 @@ function GN.KnownControls()
   for _, kind in ipairs({ "kick", "stun" }) do
     for _, spell in ipairs(known[kind]) do names[#names + 1] = spell.name end
   end
-  return #names > 0 and table.concat(names, ", ") or "none found"
+  return #names > 0 and table.concat(names, ", ") or L["none found"]
 end

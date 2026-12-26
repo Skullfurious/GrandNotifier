@@ -2,12 +2,19 @@ local _, GN = ...
 
 -- Sounds, the on-screen alert stack, movable anchors and GN.Notify.
 
+local L = GN.L
+
 -- kit is the client's SOUNDKIT name; id is used when the client has no such name. For your own sound, add
 -- a line with file instead (.ogg or .mp3), for example:
 --   { key = "chime", name = "Chime", file = "Interface\\AddOns\\GrandNotifier\\Sounds\\chime.ogg", levels = true },
 -- levels says that quieter copies named chime-25.ogg, chime-50.ogg and chime-75.ogg are beside it.
 GN.SOUNDS = {
   { key = "none", name = "Silent" },
+  { key = "bellBright", name = "Bright bell", file = "Interface\\AddOns\\GrandNotifier\\media\\bell_bright.ogg", levels = true },
+  { key = "bellDesk", name = "Desk bell", file = "Interface\\AddOns\\GrandNotifier\\media\\bell_desk.ogg", levels = true },
+  { key = "bellJingle", name = "Jingle bells", file = "Interface\\AddOns\\GrandNotifier\\media\\bell_jingle.ogg", levels = true },
+  { key = "bellCrystal", name = "Crystal bell", file = "Interface\\AddOns\\GrandNotifier\\media\\bell_crystal.ogg", levels = true },
+  { key = "bell", name = "Hand bell", file = "Interface\\AddOns\\GrandNotifier\\media\\bell.ogg", levels = true },
   { key = "tell", name = "Whisper", kit = "TELL_MESSAGE", id = 3081 },
   { key = "raid", name = "Raid warning", kit = "RAID_WARNING", id = 8959 },
   { key = "alarm", name = "Alarm clock", kit = "ALARM_CLOCK_WARNING_3", id = 12889 },
@@ -33,12 +40,15 @@ GN.SOUNDS = {
   { key = "tutorial", name = "Tutorial", kit = "TUTORIAL_POPUP", id = 7355 },
 }
 
+-- The sounds the bell can make when it is clicked.
+GN.BELL_SOUNDS = { "bellDesk", "bellBright", "bellJingle", "bellCrystal", "bell" }
+
 local soundByKey = {}
 for _, s in ipairs(GN.SOUNDS) do soundByKey[s.key] = s end
 
--- The display name of a sound key.
+-- The display name of a sound key, in the language in use.
 function GN.SoundName(key)
-  return (soundByKey[key] or soundByKey.none).name
+  return L[(soundByKey[key] or soundByKey.none).name]
 end
 
 -- Plays a sound key on the Master channel, so it is heard with effects turned down. volume is 0 to 100,
@@ -71,7 +81,7 @@ function GN.Effects(key)
   local def, cfg = GN.byKey[key], GN.Config(key)
   if not (def and cfg) then return end
   GN.Sound(cfg.sound, cfg.volume)
-  if cfg.chat then print("|cffffd100Grand Notifier:|r " .. def.title) end
+  if cfg.chat then print("|cffffd100Grand Notifier:|r " .. L[def.title]) end
   if cfg.flash then GN.Call(FlashClientIcon) end
 end
 
@@ -79,7 +89,8 @@ local DEFAULT_POS = { toast = { "TOP", 0, -160 }, prompt = { "CENTER", 0, 140 },
   side = { "LEFT", 40, 120 } }
 local anchors, unlocked = {}, false
 
--- The movable frame other alerts hang from. Returns it, creating it on first use.
+-- The movable frame other alerts hang from. label is what its drag handle calls it. Returns it, creating it
+-- on first use.
 function GN.Anchor(name, width, height, label)
   if anchors[name] then return anchors[name] end
   local a = CreateFrame("Frame", nil, UIParent)
@@ -98,7 +109,11 @@ function GN.Anchor(name, width, height, label)
   bg:SetColorTexture(0.1, 0.5, 0.9, 0.55)
   local text = handle:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   text:SetPoint("CENTER")
-  text:SetText("Drag: " .. label)
+  function a.Name()
+    text:SetText(L["Drag: %s"]:format(L[label]))
+    GN.Fit(text, width - 12)
+  end
+  a.Name()
   handle:EnableMouse(true)
   handle:RegisterForDrag("LeftButton")
   handle:SetScript("OnDragStart", function() a:StartMoving() end)
@@ -123,6 +138,10 @@ function GN.SetUnlocked(flag)
   for _, a in pairs(anchors) do a.handle:SetShown(unlocked) end
   return unlocked
 end
+
+GN.OnLocaleChange(function()
+  for _, a in pairs(anchors) do a.Name() end
+end)
 
 -- True while the drag handles are showing.
 function GN.Unlocked()
@@ -330,7 +349,7 @@ local function whisperSample(t, who, text)
       t.icon:SetTexture(c.icon)
     end
   end
-  t.title:SetText("Whisper")
+  t.title:SetText(L["Whisper"])
   t.who:SetText(who)
   t.text:SetText(text)
 end
@@ -367,11 +386,22 @@ function GN.Preview(theme, host)
   else
     t:SetPoint("BOTTOM", host, "BOTTOM", 0, 56)
   end
-  whisperSample(t, "Theme preview", theme)
+  whisperSample(t, L["Theme preview"], GN.ThemeKit.Label(theme))
   t.left = GN.db.duration
   t:SetAlpha(1)
   t:Show()
 end
+
+-- Writes an alert's title, with how many it stands for.
+local function writeTitle(t)
+  local title = L[t.def.title]
+  t.title:SetText(t.count > 1 and (title .. " (" .. t.count .. ")") or title)
+end
+GN.OnLocaleChange(function()
+  for _, t in ipairs(toasts) do
+    if t:IsShown() then writeTitle(t) end
+  end
+end)
 
 local order = 0
 
@@ -419,7 +449,8 @@ function GN.Notify(key, who, text, force, quiet, icon, group, soft)
     t.count = again and (t.count or 1) + 1 or 1
     t.frame:SetColorTexture(category.color[1], category.color[2], category.color[3], 1)
     t.icon:SetTexture(icon or category.icon)
-    t.title:SetText(t.count > 1 and (def.title .. " (" .. t.count .. ")") or def.title)
+    t.def = def
+    writeTitle(t)
     t.who:SetText("")
     t.text:SetText("")
     if GN.Secret(who) or who ~= nil then t.who:SetText(who) end

@@ -4,6 +4,8 @@ local _, GN = ...
 -- tray beside them that follow every change. It opens by itself once and
 -- changes only what the player picks. Closing it in any way counts as done (db.setupDone).
 
+local L = GN.L
+
 local ui = GN.ui
 local W, H = 540, 380
 local SIDE, SPACE, ALERT_H = 360, 28, 72 -- the preview column: its width, the gaps around it, the alert
@@ -13,7 +15,7 @@ local frame, current = nil, 1
 local pages, dots = {}, {}
 local refreshers = {} -- functions that redraw the controls from the saved settings
 
--- A wrapped block of text.
+-- A wrapped block of text, given in English.
 local function text(parent, value, x, y, width, color, template)
   local fs = ui.label(parent, value, x, y, template)
   fs:SetWidth(width)
@@ -24,13 +26,13 @@ end
 
 -- The heading and subtitle a page starts with.
 local function heading(p, title, sub)
-  text(p, title, 24, -14, W - 48, GOLD, "GameFontNormalHuge")
-  text(p, sub, 24, -46, W - 48, GREY, "GameFontHighlightSmall")
+  GN.Fit(text(p, title, 24, -14, W - 48, GOLD, "GameFontNormalHuge"), W - 48, 28)
+  GN.Fit(text(p, sub, 24, -46, W - 48, GREY, "GameFontHighlightSmall"), W - 48, 40)
 end
 
 -- A slider for one shared setting.
 local function setting(p, name, y, range, key, help, changed, done)
-  local s = ui.slider(p, name, 24, y, 160, 220, range, "%", function() return GN.db[key] end, function(v)
+  local s = ui.slider(p, name, 24, y, 160, 220, range, "%d%%", function() return GN.db[key] end, function(v)
     GN.db[key] = v
     if changed then changed() end
   end, done)
@@ -38,32 +40,32 @@ local function setting(p, name, y, range, key, help, changed, done)
   refreshers[#refreshers + 1] = s.Refresh
 end
 
--- Page 1: theme, background and bell.
+-- Page 1: theme, background, bell and language.
 local function buildLook(p)
   heading(p, "Welcome to Grand Notifier",
     "Alerts for the things you would miss, and a bell that keeps them. Pick a look. Everything can be changed later with /gnot.")
-  ui.label(p, "Theme", 24, -101)
+  GN.Fit(ui.label(p, "Theme", 24, -101), 130)
   local drop, value = ui.dropdown(p, 160, -96, 200)
-  local function pick(i)
-    GN.db.theme = GN.THEME_NAMES[i]
+  local function pick(id)
+    GN.db.theme = id
+    GN.ThemeKit.Picked(id)
     GN.ApplyTheme()
     GN.PaintBell()
     ui.refreshAll()
   end
   drop:SetScript("OnClick", GN.Guard("setup theme", function()
-    local selected = 1
-    for i, name in ipairs(GN.THEME_NAMES) do
-      if name == GN.db.theme then selected = i end
-    end
-    frame.list.open(drop, GN.THEME_NAMES, selected, pick, false, false, true)
+    local ids, texts, at = ui.themeList()
+    frame.list.open(drop, texts, at, function(i) pick(ids[i]) end, false, false, true)
   end))
-  ui.tip(drop, "Theme", "Match compass follows Grand Compass HUD, when you have it.")
-  refreshers[#refreshers + 1] = function() value:SetText(GN.db.theme) end
+  ui.tip(drop, "Theme", "Colors and font of the alerts.")
+  refreshers[#refreshers + 1] = function() value:SetText(GN.ThemeKit.Label(GN.db.theme)) end
   setting(p, "Alert Background", -138, { 10, 100, 5 }, "alertOpacity", "Lower is more see-through. Watch the sample alert.",
     function() GN.ApplyTheme(true) end)
   setting(p, "Tray Background", -168, { 10, 100, 5 }, "trayOpacity", "The same for the tray.",
     function() GN.ApplyTheme(true) end)
   refreshers[#refreshers + 1] = ui.bellColor(p, 24, -212)
+  GN.Fit(ui.label(p, "Language", 24, -251), 130)
+  refreshers[#refreshers + 1] = ui.language(p, 160, -246, 200, function() return frame.list end)
 end
 
 local lastTest
@@ -94,7 +96,7 @@ local function buildSound(p)
     ui.refreshAll()
   end)
   text(p, "Shows the alert areas so you can drag them. Click again when done.", 228, -188, W - 252, GREY, "GameFontHighlightSmall")
-  refreshers[#refreshers + 1] = function() move:SetText(GN.Unlocked() and "Lock Alerts" or "Move Alerts") end
+  refreshers[#refreshers + 1] = function() ui.caption(move, GN.Unlocked() and L["Lock Alerts"] or L["Move Alerts"]) end
 end
 
 local COMMON = { "whisper", "mail", "auctionSold", "auctionWon", "auctionExpired", "durability", "bags", "ninja" }
@@ -105,7 +107,7 @@ local function buildPops(p)
     "Ticked alerts appear on screen. The others wait in the tray and ring the bell, with their sound. The full list is in /gnot.")
   for i, key in ipairs(COMMON) do
     local x, y = i % 2 == 1 and 24 or 280, -96 - math.floor((i - 1) / 2) * 30
-    local box = ui.check(p, GN.byKey[key].title, x, y, function(state) GN.Config(key).tray = not state end)
+    local box = ui.check(p, GN.byKey[key].title, x, y, function(state) GN.Config(key).tray = not state end, 208)
     refreshers[#refreshers + 1] = function() box:SetChecked(not GN.Config(key).tray) end
   end
 end
@@ -116,6 +118,7 @@ local BUILDERS = { buildLook, buildSound, buildPops }
 function GN.RefreshSetup()
   if not (frame and frame:IsShown()) then return end
   for _, fn in ipairs(refreshers) do fn() end
+  ui.caption(frame.next, current == #BUILDERS and L["Finish"] or L["Next"])
 end
 
 -- Shows page n, building it the first time.
@@ -136,7 +139,6 @@ local function go(n)
     if i == n then dot:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 1) else dot:SetColorTexture(0.4, 0.4, 0.4, 1) end
   end
   frame.back:SetEnabled(n > 1)
-  frame.next:SetText(n == #BUILDERS and "Finish" or "Next")
   GN.RefreshSetup()
 end
 
@@ -166,7 +168,7 @@ local function build()
   local alert = GN.SampleAlert(f)
   alert:ClearAllPoints()
   alert:SetPoint("TOPLEFT", f, "TOPRIGHT", SPACE, 0)
-  refreshers[#refreshers + 1] = function() alert:Set("Somebody", "Theme: " .. GN.db.theme) end
+  refreshers[#refreshers + 1] = function() alert:Set(L["Somebody"], L["Theme: %s"]:format(GN.ThemeKit.Label(GN.db.theme))) end
   local tray = GN.SampleTray(f, H - ALERT_H - SPACE)
   tray:SetPoint("TOP", alert, "BOTTOM", 0, -SPACE)
   f.list = ui.buildList(f)
@@ -182,7 +184,7 @@ local function build()
   f:SetScript("OnHide", GN.Guard("setup close", function()
     f.list:Hide()
     if GN.Unlocked() then GN.SetUnlocked(false) end
-    if not GN.db.setupDone then print("|cffffd100Grand Notifier:|r setup closed. Type /gnot install to run it again.") end
+    if not GN.db.setupDone then print("|cffffd100Grand Notifier:|r " .. L["setup closed. Type /gnot install to run it again."]) end
     GN.db.setupDone = true
     ui.refreshAll()
   end))

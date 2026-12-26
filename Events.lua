@@ -2,12 +2,14 @@ local _, GN = ...
 
 -- Notifications that come straight from client events: messages, auctions, PvP, group and character.
 
--- Adds a notification with a sample for the Test button.
+local L, LocKey = GN.L, GN.LocKey
+
+-- Adds a notification with a sample for the Test button. All its texts are looked up in L when shown.
 local function define(key, category, title, help, sound, on, sampleWho, sampleText)
   GN.Define({
     key = key, category = category, title = title, help = help,
     sound = sound, on = on, chat = false, flash = true,
-    test = function() GN.Notify(key, sampleWho, sampleText, true) end,
+    test = function() GN.Notify(key, sampleWho and L[sampleWho], sampleText and L[sampleText], true) end,
   })
 end
 
@@ -247,27 +249,29 @@ local function coins(amount)
 end
 
 -- What an item was listed for and what a sale pays after the cut, both as coin text, or nothing when
--- the listing was not seen. The sale message gives no quantity, so stackable goods are priced singly.
+-- the listing was not seen. The sale message gives no quantity, so stackable goods are priced singly: the
+-- third value is true then.
 local function prices(name)
   local post = GN.db.posts[name]
   if not post then return end
   local listed, paid = coins(post.price), coins(math.floor(post.price * (1 - CUT) + 0.5))
   if not (listed and paid) then return end
-  local each = post.each and " each" or ""
-  return listed .. each, paid .. each
+  return listed, paid, post.each
 end
 
 -- The second line of each auction alert.
 local function describe(key, name)
-  local listed, paid = prices(name)
+  local listed, paid, each = prices(name)
   if key == "auctionSold" then
-    return paid and ("About " .. paid .. " after the cut") or "The money comes by mail"
+    if not paid then return L["The money comes by mail"] end
+    return (each and L["About %s each after the cut"] or L["About %s after the cut"]):format(paid)
   elseif key == "auctionExpired" then
-    return listed and ("No sale at " .. listed .. ". Back in your mail") or "No sale. Returned to your mailbox"
+    if not listed then return L["No sale. Returned to your mailbox"] end
+    return (each and L["No sale at %s each. Back in your mail"] or L["No sale at %s. Back in your mail"]):format(listed)
   elseif key == "auctionWon" then
-    return "Waiting in your mailbox"
+    return L["Waiting in your mailbox"]
   end
-  return "Your bid is back in your mailbox"
+  return L["Your bid is back in your mailbox"]
 end
 
 -- True once you have been told something is in the mailbox, until you open it.
@@ -316,32 +320,32 @@ end)
 
 -- Said when nothing is known about a letter.
 local QUIPS = {
-  "You've got mail!",
-  "You've got mail! What's inside?",
-  "I wonder what's inside?",
-  "Mail time!",
-  "Special delivery!",
-  "A wild letter appears!",
-  "Hey! Listen! You have mail.",
-  "All your mail are belong to us.",
-  "The postman always rings twice.",
-  "Neither snow nor rain...",
-  "Who could it be now?",
-  "We just got a letter",
-  "What are ya selling?",
-  "Good news, everyone!",
-  "Hello, Newman.",
-  "What's in the box?!",
-  "It's a trap!",
-  "Still waiting on that Hogwarts letter?",
-  "Shut up and take my money!",
-  "It's dangerous to go alone! Take this.",
-  "Wilson! We got a package!",
-  "My precious.",
+  LocKey("You've got mail!"),
+  LocKey("You've got mail! What's inside?"),
+  LocKey("I wonder what's inside?"),
+  LocKey("Mail time!"),
+  LocKey("Special delivery!"),
+  LocKey("A wild letter appears!"),
+  LocKey("Hey! Listen! You have mail."),
+  LocKey("All your mail are belong to us."),
+  LocKey("The postman always rings twice."),
+  LocKey("Neither snow nor rain..."),
+  LocKey("Who could it be now?"),
+  LocKey("We just got a letter"),
+  LocKey("What are ya selling?"),
+  LocKey("Good news, everyone!"),
+  LocKey("Hello, Newman."),
+  LocKey("What's in the box?!"),
+  LocKey("It's a trap!"),
+  LocKey("Still waiting on that Hogwarts letter?"),
+  LocKey("Shut up and take my money!"),
+  LocKey("It's dangerous to go alone! Take this."),
+  LocKey("Wilson! We got a package!"),
+  LocKey("My precious."),
 }
 
 local function quip()
-  return QUIPS[math.random(#QUIPS)]
+  return L[QUIPS[math.random(#QUIPS)]]
 end
 
 -- A name or realm with case, spaces and hyphens removed, for comparing.
@@ -400,11 +404,11 @@ local function contents(letter)
   local first = letter.items[1]
   if first then
     parts[1] = first.name .. (first.count > 1 and (" x" .. first.count) or "")
-    if #letter.items > 1 then parts[1] = parts[1] .. " +" .. (#letter.items - 1) .. " more" end
+    if #letter.items > 1 then parts[1] = L["%s +%d more"]:format(parts[1], #letter.items - 1) end
   end
   if letter.money then parts[#parts + 1] = coins(letter.money) end
-  if #parts == 0 then return letter.subject ~= "" and letter.subject or "A letter" end
-  return table.concat(parts, ", ")
+  if #parts == 0 then return letter.subject ~= "" and letter.subject or L["A letter"] end
+  return parts[2] and L["%s, %s"]:format(parts[1], parts[2]) or parts[1]
 end
 
 local lastSpecific = 0 -- when an alert last said what a letter was
@@ -421,7 +425,7 @@ local function announceSent()
     end
   end
   for _, letter in ipairs(mine) do
-    raise("mail", "From " .. letter.from, contents(letter), letter.icon)
+    raise("mail", L["From %s"]:format(letter.from), contents(letter), letter.icon)
   end
   if #mine > 0 then lastSpecific = GetTime() end
   return #mine > 0
@@ -465,7 +469,7 @@ local function checkMail(reminder)
   for _, name in ipairs(names) do
     if not isAuctionHouse(name) then ahOnly = false end
   end
-  local who, line = quip(), senders ~= "" and ("From " .. senders) or "Open a mailbox to see what it is"
+  local who, line = quip(), senders ~= "" and L["From %s"]:format(senders) or L["Open a mailbox to see what it is"]
   if not ahOnly then return raise("mail", who, line) end
   ahGroup = ahGroup or ("ahmail:" .. time())
   raise("mail", who, line, nil, ahGroup)
@@ -499,7 +503,7 @@ GN.On("PLAYER_LOGIN", function()
 end)
 
 -- The Test button shows one of the lines used when nothing is known.
-GN.byKey.mail.test = function() GN.Notify("mail", quip(), "From a friend", true) end
+GN.byKey.mail.test = function() GN.Notify("mail", quip(), L["From a friend"], true) end
 
 -- PvP ----------------------------------------------------------------------
 
@@ -520,7 +524,7 @@ GN.On("START_TIMER", function(_, remaining)
   if kind ~= "pvp" and kind ~= "arena" then return end
   if GN.Secret(remaining) or type(remaining) ~= "number" or GetTime() - startWarned < 90 then return end
   startWarned = GetTime()
-  GN.Notify("pvpStart", nil, ("Gates open in %d seconds"):format(remaining))
+  GN.Notify("pvpStart", nil, L["Gates open in %d seconds"]:format(remaining))
 end)
 
 GN.On("DUEL_REQUESTED", function(name) GN.Notify("duel", name) end)
@@ -532,7 +536,7 @@ local function checkFlag()
   local on = GN.Call(UnitIsPVP, "player")
   if GN.Secret(on) then return end
   on = on and true or false
-  if on and flagged == false then GN.Notify("pvpFlag", nil, "Other players can attack you") end
+  if on and flagged == false then GN.Notify("pvpFlag", nil, L["Other players can attack you"]) end
   flagged = on
 end
 
@@ -560,12 +564,12 @@ end
 -- "Level 24 Rogue, tank or healer" from what can be read, or nil.
 local function describeApplicant(class, level, tank, healer, damage)
   if GN.Secret(class) or GN.Secret(level) or type(class) ~= "string" then return end
-  local roles = {}
-  for _, role in ipairs({ { tank, "tank" }, { healer, "healer" }, { damage, "damage" } }) do
-    if GN.Yes(role[1]) then roles[#roles + 1] = role[2] end
+  local roles
+  for _, role in ipairs({ { tank, L["tank"] }, { healer, L["healer"] }, { damage, L["damage"] } }) do
+    if GN.Yes(role[1]) then roles = roles and L["%s or %s"]:format(roles, role[2]) or role[2] end
   end
-  local line = type(level) == "number" and level > 0 and ("Level %d %s"):format(level, class) or class
-  return #roles > 0 and (line .. ", " .. table.concat(roles, " or ")) or line
+  local line = type(level) == "number" and level > 0 and L["Level %d %s"]:format(level, class) or class
+  return roles and L["%s, %s"]:format(line, roles) or line
 end
 
 local announced = {} -- applicants already announced for the current listing
@@ -583,7 +587,8 @@ GN.On("LFG_LIST_APPLICANT_LIST_UPDATED", function(new, withData)
       local name, _, class, level, _, _, tank, healer, damage = GN.Call(C_LFGList.GetApplicantMemberInfo, id, 1)
       local line = describeApplicant(class, level, tank, healer, damage)
       if type(info.numMembers) == "number" and info.numMembers > 1 then
-        line = (line and line .. ", " or "") .. "group of " .. info.numMembers
+        local size = L["group of %d"]:format(info.numMembers)
+        line = line and L["%s, %s"]:format(line, size) or size
       end
       GN.Notify("applicant", name, line)
     end
@@ -592,15 +597,15 @@ end)
 
 -- What to say for each way an application can end without a group.
 local TURNED_DOWN = {
-  declined = "The group declined", declined_full = "The group is full",
-  declined_delisted = "The listing was taken down", timedout = "Your application expired",
+  declined = LocKey("The group declined"), declined_full = LocKey("The group is full"),
+  declined_delisted = LocKey("The listing was taken down"), timedout = LocKey("Your application expired"),
 }
 GN.On("LFG_LIST_APPLICATION_STATUS_UPDATED", function(_, status, _, group)
   if GN.Secret(status) then return end
   if status == "invited" then
     GN.Notify("listingInvite", group)
   elseif TURNED_DOWN[status] then
-    GN.Notify("listingDeclined", group, TURNED_DOWN[status])
+    GN.Notify("listingDeclined", group, L[TURNED_DOWN[status]])
   end
 end)
 
@@ -620,7 +625,7 @@ local function checkGear()
     gearWarned = false
   elseif not gearWarned then
     gearWarned = true
-    GN.Notify("durability", nil, ("Lowest item at %d%%"):format(worst))
+    GN.Notify("durability", nil, L["Lowest item at %d%%"]:format(worst))
   end
 end
 
@@ -638,7 +643,7 @@ local function checkBags()
     bagsWarned = false
   elseif not bagsWarned then
     bagsWarned = true
-    GN.Notify("bags", nil, ("%d slots free"):format(free))
+    GN.Notify("bags", nil, L["%d slots free"]:format(free))
   end
 end
 
@@ -656,7 +661,7 @@ GN.On("MIRROR_TIMER_START", function(name, value, _, scale, paused)
   if GN.Secret(name) then return end
   if name == "EXHAUSTION" then
     if not GN.Secret(scale) and type(scale) == "number" and scale > 0 then return end -- recovering
-    return GN.Notify("fatigue", "Turn back", "Deep water tires you out", false, false, nil, "fatigue")
+    return GN.Notify("fatigue", L["Turn back"], L["Deep water tires you out"], false, false, nil, "fatigue")
   elseif name ~= "BREATH" then
     return
   end
@@ -666,7 +671,7 @@ GN.On("MIRROR_TIMER_START", function(name, value, _, scale, paused)
   local left = value / 1000 / -scale
   air = C_Timer.NewTimer(math.max(0, left - AIR_WARN), GN.Guard("breath", function()
     air = nil
-    GN.Notify("breath", ("%d seconds of air left"):format(math.min(left, AIR_WARN)), nil, false, false, nil, "breath")
+    GN.Notify("breath", L["%d seconds of air left"]:format(math.min(left, AIR_WARN)), nil, false, false, nil, "breath")
   end))
 end)
 GN.On("MIRROR_TIMER_STOP", function(name)
@@ -694,7 +699,7 @@ local function warnKick(line)
   if not away or away == "warned" then return end
   away = "warned"
   GN.Dismiss("afk") -- one alert at a time
-  GN.Notify("afkKick", line, "Move or use an ability to stay online", false, false, nil, "afk:kick")
+  GN.Notify("afkKick", line, L["Move or use an ability to stay online"], false, false, nil, "afk:kick")
 end
 
 -- Reads whether you are away. The first alert starts the countdown, and coming back clears both.
@@ -704,8 +709,8 @@ function checkAway()
   if GN.Secret(now) then return end
   if now and not away then
     away = true
-    GN.Notify("afk", "Marked as away", "Logged out in about 25 minutes", false, false, nil, "afk")
-    kickTimer = C_Timer.NewTimer(AWAY_LEFT - AWAY_WARN, GN.Guard("away", function() warnKick("About a minute left") end))
+    GN.Notify("afk", L["Marked as away"], L["Logged out in about 25 minutes"], false, false, nil, "afk")
+    kickTimer = C_Timer.NewTimer(AWAY_LEFT - AWAY_WARN, GN.Guard("away", function() warnKick(L["About a minute left"]) end))
     awayTicker = C_Timer.NewTicker(1, GN.Guard("away check", checkAway)) -- the event for coming back can be missed
   elseif not now and away then
     away = false
@@ -722,7 +727,7 @@ end)
 GN.On("PLAYER_STARTED_MOVING", clearAway)
 GN.On("PLAYER_REGEN_DISABLED", clearAway)
 -- The 20 second logout countdown, in case it comes before the estimate.
-GN.On("PLAYER_CAMPING", function() warnKick("Logging out in 20 seconds") end)
+GN.On("PLAYER_CAMPING", function() warnKick(L["Logging out in 20 seconds"]) end)
 
 GN.On("UPDATE_INVENTORY_DURABILITY", checkGear)
 GN.On("BAG_UPDATE_DELAYED", checkBags)

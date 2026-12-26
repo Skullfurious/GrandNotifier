@@ -9,6 +9,8 @@ local _, GN = ...
 --   * the cards below ease into the gap. Once the list is empty, Clear all turns into Undo.
 -- Unlike those, a card breaks away while the button is still held once it passes the threshold.
 
+local L = GN.L
+
 local KEEP = 50                                       -- history entries kept per character
 local MERGE = 6 * 3600                                -- seconds an entry stays open to more from its group
 local WIDTH, HEADER, LIST, FOOTER = 340, 48, 420, 30
@@ -31,9 +33,10 @@ local function history()
   return all[me]
 end
 
--- Text that can be saved. Hidden values cannot be kept, so they are replaced.
+-- Text that can be saved. Hidden values cannot be kept, so they are replaced. The history keeps finished
+-- text, so an entry stays in the language it was written in; only its title follows the language in use.
 local function safe(v)
-  if GN.Secret(v) then return "Hidden by the game here" end
+  if GN.Secret(v) then return L["Hidden by the game here"] end
   if type(v) == "string" or type(v) == "number" then return tostring(v) end
 end
 
@@ -58,18 +61,18 @@ end
 -- How long ago a time was, in a few characters.
 local function age(at)
   local s = time() - at
-  if s < 60 then return "now" end
-  if s < 3600 then return math.floor(s / 60) .. "m" end
-  if s < 86400 then return math.floor(s / 3600) .. "h" end
-  return math.floor(s / 86400) .. "d"
+  if s < 60 then return L["now"] end
+  if s < 3600 then return L["%dm"]:format(math.floor(s / 60)) end
+  if s < 86400 then return L["%dh"]:format(math.floor(s / 3600)) end
+  return L["%dd"]:format(math.floor(s / 86400))
 end
 
 -- The day heading an entry belongs under.
 local function day(at)
   local d = date("%Y%m%d", at)
-  if d == date("%Y%m%d", time()) then return "Today" end
-  if d == date("%Y%m%d", time() - 86400) then return "Yesterday" end
-  return "Earlier"
+  if d == date("%Y%m%d", time()) then return L["Today"] end
+  if d == date("%Y%m%d", time() - 86400) then return L["Yesterday"] end
+  return L["Earlier"]
 end
 
 local function place(card)
@@ -190,6 +193,11 @@ local function follow()
   end
 end
 
+-- The title of a notification. It can be gone from the catalogue, since entries are kept.
+local function titleOf(def)
+  return L[def and def.title or "Notification"]
+end
+
 -- Builds the look of a card.
 local function drawCard(parent)
   local card = CreateFrame("Frame", nil, parent)
@@ -238,10 +246,10 @@ local function newCard()
     if drag or not entry then return end
     local def = GN.byKey[entry.key]
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    GameTooltip:SetText(def and def.title or "Notification", 1, 1, 1)
+    GameTooltip:SetText(titleOf(def), 1, 1, 1)
     if entry.who then GameTooltip:AddLine(entry.who, 1, 0.82, 0, true) end
     if entry.text then GameTooltip:AddLine(entry.text, 0.9, 0.9, 0.9, true) end
-    GameTooltip:AddLine("Swipe left or right to remove", 0.5, 0.5, 0.5)
+    GameTooltip:AddLine(L["Swipe left or right to remove"], 0.5, 0.5, 0.5)
     GameTooltip:Show()
   end))
   card:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -251,7 +259,7 @@ end
 local function fill(card, entry)
   local def = GN.byKey[entry.key]
   card.entry = entry
-  local title = def and def.title or "Notification"
+  local title = titleOf(def)
   card.title:SetText((entry.count or 1) > 1 and (title .. " (" .. entry.count .. ")") or title)
   card.who:SetText(entry.who or "")
   card.text:SetText(entry.text or "")
@@ -316,10 +324,12 @@ function refresh()
   end
   tray.empty:SetShown(#list == 0)
   local below = #list - scroll - shown
-  tray.more:SetText(below > 0 and (below .. " older: scroll down") or "")
-  tray.clear:SetText(#list > 0 and "Clear all" or "Undo")
+  tray.more:SetText(below > 0 and L["%d older: scroll down"]:format(below) or "")
+  tray.clear:SetText(#list > 0 and L["Clear all"] or L["Undo"])
+  GN.Fit(tray.clear:GetFontString(), 68)
   tray.clear:SetShown(#list > 0 or removed ~= nil)
 end
+GN.OnLocaleChange(refresh)
 
 -- The opening animation of Grand Compass HUD's XP tooltip: slide out and fade in, grow to full height,
 -- and draw the border from the middles. Its timings are used when the compass has saved its own.
@@ -439,28 +449,22 @@ local function build()
   local title = body:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   GN.Text(title, "accent", 16)
   title:SetPoint("TOPLEFT", 14, -16)
-  title:SetText("Notifications")
+  GN.LocText(title, "Notifications")
 
   local close = CreateFrame("Button", nil, body, "UIPanelCloseButton")
   close:SetScript("OnClick", function() tray:Hide() end) -- the template would hide only body
   close:SetPoint("TOPRIGHT", -6, -11)
-  -- A small push button.
-  local function button(label, width, onClick)
-    local b = CreateFrame("Button", nil, body, "UIPanelButtonTemplate")
-    b:SetSize(width, 22)
-    b:SetText(label)
-    b:SetScript("OnClick", GN.Guard("tray " .. label, onClick))
-    return b
-  end
-  tray.clear = button("Clear all", 80, function()
+  tray.clear = CreateFrame("Button", nil, body, "UIPanelButtonTemplate") -- refresh writes its label
+  tray.clear:SetSize(80, 22)
+  tray.clear:SetScript("OnClick", GN.Guard("tray clear", function()
     if #history() > 0 then clearAll() else undo() end
-  end)
+  end))
   tray.clear:SetPoint("TOPRIGHT", -40, -16)
   tray.more = body:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   tray.more:SetPoint("BOTTOMLEFT", 18, 12)
   tray.empty = body:CreateFontString(nil, "OVERLAY", "GameFontDisableLarge")
   tray.empty:SetPoint("CENTER", 0, 0)
-  tray.empty:SetText("All caught up")
+  GN.LocText(tray.empty, "All caught up")
 
   tray:SetScript("OnMouseWheel", GN.Guard("tray scroll", function(_, delta)
     if drag then return end
@@ -575,7 +579,7 @@ function GN.SampleTray(parent, height)
   local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   GN.Text(title, "accent", 16)
   title:SetPoint("TOPLEFT", 14, -16)
-  title:SetText("Notifications")
+  GN.LocText(title, "Notifications")
   local bell = f:CreateTexture(nil, "ARTWORK")
   bell:SetSize(36, 36)
   bell:SetPoint("TOPRIGHT", -12, -6)
@@ -591,20 +595,30 @@ function GN.SampleTray(parent, height)
   local head = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   GN.Text(head, "accent", 11)
   head:SetPoint("TOPLEFT", 14, -(HEADER + 4))
-  head:SetText("Today")
-  local entries = {
-    { key = "auctionSold", who = "Linen Cloth", text = "About 1s 90c after the cut", new = true },
-    { key = "whisper", who = "Somebody", text = "Are you still selling that?", new = true },
-    { key = "mail", who = "You've got mail!", text = "From a friend" },
-  }
-  for i, entry in ipairs(entries) do
-    for _, c in ipairs(GN.CATEGORIES) do
-      if c.key == GN.byKey[entry.key].category then entry.icon = c.icon end
+  GN.LocText(head, "Today")
+  local shown = {}
+  -- Fills the cards, building them the first time.
+  local function draw()
+    local entries = {
+      { key = "auctionSold", who = L["Linen Cloth"], text = L["About 1s 90c after the cut"], new = true },
+      { key = "whisper", who = L["Somebody"], text = L["Are you still selling that?"], new = true },
+      { key = "mail", who = L["You've got mail!"], text = L["From a friend"] },
+    }
+    for i, entry in ipairs(entries) do
+      for _, c in ipairs(GN.CATEGORIES) do
+        if c.key == GN.byKey[entry.key].category then entry.icon = c.icon end
+      end
+      local card = shown[i]
+      if not card then
+        card = drawCard(f)
+        card:SetPoint("TOPLEFT", 10, -(HEADER + HEAD_H + (i - 1) * (CARD_H + GAP)))
+        shown[i] = card
+      end
+      fill(card, entry)
     end
-    local card = drawCard(f)
-    card:SetPoint("TOPLEFT", 10, -(HEADER + HEAD_H + (i - 1) * (CARD_H + GAP)))
-    fill(card, entry)
   end
+  draw()
+  GN.OnLocaleChange(draw)
   return f
 end
 
@@ -740,6 +754,7 @@ local function finish(b, badgeX, badgeY, hint)
   b:RegisterForDrag("LeftButton")
   b:SetScript("OnClick", GN.Guard("icon click", function(...)
     play(RING, 0) -- every click swings it afresh, even in the middle of a swing
+    GN.Sound(GN.db.bellSound, GN.db.bellVolume)
     GrandNotifier_Click(...)
   end))
   b:SetScript("OnDragStart", function(self)
@@ -752,9 +767,9 @@ local function finish(b, badgeX, badgeY, hint)
     if not playing then play(SHINE, REST) end
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     GameTooltip:SetText("Grand Notifier", 1, 1, 1)
-    GameTooltip:AddLine("Left-click: recent notifications", 0.8, 0.8, 0.8)
-    GameTooltip:AddLine("Right-click: settings", 0.8, 0.8, 0.8)
-    GameTooltip:AddLine(hint, 0.8, 0.8, 0.8, true)
+    GameTooltip:AddLine(L["Left-click: recent notifications"], 0.8, 0.8, 0.8)
+    GameTooltip:AddLine(L["Right-click: settings"], 0.8, 0.8, 0.8)
+    GameTooltip:AddLine(L[hint], 0.8, 0.8, 0.8, true)
     GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function()
@@ -772,24 +787,32 @@ end
 local function editMode(bell)
   local lib = LibStub and LibStub("LibEditMode", true)
   if not (lib and EditModeManagerFrame) then return end
-  lib:AddFrame(bell, GN.Guard("edit mode move", function(_, _, point, x, y)
+  local moved = GN.Guard("edit mode move", function(_, _, point, x, y)
     GN.db.bell = { point = point, x = x, y = y }
-  end), { point = "TOPRIGHT", x = -260, y = -40 }, "Grand Notifier bell")
-  lib:AddFrameSettings(bell, { {
-    kind = lib.SettingType.Slider, name = "Size", default = 100, minValue = 50, maxValue = 200, valueStep = 5,
+  end)
+  local size = {
+    kind = lib.SettingType.Slider, default = 100, minValue = 50, maxValue = 200, valueStep = 5,
     get = function() return GN.db.bellSize end,
     set = function(_, value)
       GN.db.bellSize = value
       bell:SetScale(value / 100)
     end,
-  } })
+  }
+  -- Adding a frame again only replaces what is stored for it, its name included.
+  local function name()
+    size.name = L["Size"]
+    lib:AddFrame(bell, moved, { point = "TOPRIGHT", x = -260, y = -40 }, L["Grand Notifier bell"])
+  end
+  name()
+  lib:AddFrameSettings(bell, { size })
+  GN.OnLocaleChange(GN.Guard("edit mode name", name))
 end
 
 -- The client writes some names as a code that only works until you log out ("|K"). Old ones are replaced.
 GN.On("PLAYER_LOGIN", function()
   for _, entry in ipairs(history()) do
     for _, field in ipairs({ "who", "text" }) do
-      if type(entry[field]) == "string" and entry[field]:find("|K", 1, true) then entry[field] = "Name not kept" end
+      if type(entry[field]) == "string" and entry[field]:find("|K", 1, true) then entry[field] = L["Name not kept"] end
     end
   end
 end)

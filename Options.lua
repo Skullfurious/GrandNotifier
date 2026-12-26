@@ -3,14 +3,16 @@ local _, GN = ...
 -- The settings controls, laid out like the Grand Compass HUD options page and shown both under
 -- Options > AddOns and in their own window, plus /gnot.
 
+local L, LocKey = GN.L, GN.LocKey
+
 local WIDTH = 660         -- fits the game's Options window
 local WINDOW_WIDTH = 720  -- our own window
 local PAGE_HEIGHT = 600   -- fits the game's Options window
 local WINDOW_HEIGHT = 740 -- our own window shows more of the list
 local ROW = 26
-local SIZES = { "Small", "Medium", "Large" }
+local SIZES = { LocKey("Small"), LocKey("Medium"), LocKey("Large") } -- saved in English
 local PLACES = { "center", "side" }
-local PLACE_NAMES = { "Alert Zone 1", "Alert Zone 2" }
+local PLACE_NAMES = { LocKey("Alert Zone 1"), LocKey("Alert Zone 2") }
 
 -- A view is one copy of the controls: the window's or the Options page's.
 local window, views = nil, {}
@@ -19,6 +21,13 @@ local window, views = nil, {}
 local BORDER, RULE = { 0.6, 0.5, 0.3, 1 }, { 0.55, 0.42, 0.24, 0.8 }
 
 local refreshAll -- defined below; every change redraws both copies of the controls
+
+-- The translations of a list of English texts, for a drop-down list.
+local function translated(names)
+  local out = {}
+  for i, name in ipairs(names) do out[i] = L[name] end
+  return out
+end
 
 -- A one pixel gold border around frame, filled with a flat shade.
 local function panel(frame, shade, alpha)
@@ -38,11 +47,11 @@ local function panel(frame, shade, alpha)
   end
 end
 
--- A line of text at x, y from the top left of parent. Returns it.
+-- A line of text at x, y from the top left of parent. value is English and shown translated. Returns it.
 local function label(parent, value, x, y, template)
   local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlight")
   fs:SetPoint("TOPLEFT", x, y)
-  fs:SetText(value)
+  GN.LocText(fs, value)
   fs:SetJustifyH("LEFT")
   return fs
 end
@@ -57,9 +66,15 @@ end
 
 -- A section heading with a rule under it. Returns the heading's text.
 local function header(parent, value, x, y, w)
-  local fs = label(parent, value, x, y, "GameFontNormalLarge")
+  local fs = GN.Fit(label(parent, value, x, y, "GameFontNormalLarge"), w)
   rule(parent, x, y - 22, w)
   return fs
+end
+
+-- Writes a push button's label again, shrunk if it needs to be.
+local function caption(b, value)
+  b:SetText(value)
+  GN.Fit(b:GetFontString())
 end
 
 -- A push button. Returns it.
@@ -67,7 +82,8 @@ local function button(parent, value, x, y, w, onClick)
   local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
   b:SetSize(w, 24)
   b:SetPoint("TOPLEFT", x, y)
-  b:SetText(value)
+  GN.LocText(b, value)
+  GN.Fit(b:GetFontString(), w - 12)
   b:SetScript("OnClick", GN.Guard("button " .. value, onClick))
   return b
 end
@@ -83,13 +99,16 @@ local function tooltip(frame, title, body)
   frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
--- A tooltip with fixed words.
+-- A tooltip with fixed words, given in English.
 local function tip(frame, title, body)
-  tooltip(frame, function() return title end, function() return body end)
+  tooltip(frame, function() return L[title] end, function() return L[body] end)
 end
 
--- A check box at x, y with an optional label beside it. onClick receives the new state. Returns it.
-local function check(parent, value, x, y, onClick)
+local reaches = {} -- functions that measure the check box labels again after a change of language
+
+-- A check box at x, y with an optional label beside it, which has room pixels. onClick receives the new state.
+-- Returns it.
+local function check(parent, value, x, y, onClick, room)
   local c = CreateFrame("CheckButton", nil, parent)
   c:SetSize(18, 18)
   c:SetPoint("TOPLEFT", x + 2, y - 2)
@@ -99,8 +118,10 @@ local function check(parent, value, x, y, onClick)
   if value then
     local fs = c:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     fs:SetPoint("LEFT", c, "RIGHT", 6, 0)
-    fs:SetText(value)
-    c:SetHitRectInsets(0, -(fs:GetStringWidth() + 6), 0, 0) -- clicking the label counts too
+    GN.Fit(GN.LocText(fs, value), room)
+    local function reach() c:SetHitRectInsets(0, -(fs:GetStringWidth() + 6), 0, 0) end -- clicking the label counts too
+    reach()
+    reaches[#reaches + 1] = reach
   end
   c:SetScript("OnClick", GN.Guard("checkbox", function(self)
     onClick(self:GetChecked() and true or false)
@@ -129,9 +150,10 @@ local function dropdown(parent, x, y, width)
 end
 
 -- A slider with its name at x and its value at the right; at is where the bar starts. set is called while it
--- is dragged, done (optional) when it is let go. Returns it; its Refresh reads the value again.
-local function slider(parent, name, x, y, at, width, range, suffix, get, set, done)
-  label(parent, name, x, y - 5)
+-- is dragged, done (optional) when it is let go. shape is the format of the value. Returns it; its Refresh
+-- reads the value again.
+local function slider(parent, name, x, y, at, width, range, shape, get, set, done)
+  GN.Fit(label(parent, name, x, y - 5), at - x - 6)
   local s = CreateFrame("Slider", nil, parent)
   s:SetOrientation("HORIZONTAL")
   s:SetSize(width, 18)
@@ -153,13 +175,13 @@ local function slider(parent, name, x, y, at, width, range, suffix, get, set, do
   local value = label(parent, "", at + width + 10, y - 5)
   s:SetScript("OnValueChanged", GN.Guard("slider " .. name, function(_, v, byUser)
     v = math.floor(v / range[3] + 0.5) * range[3]
-    value:SetText(v .. suffix)
+    value:SetText(L[shape]:format(v))
     if byUser then set(v) end
   end))
   if done then s:SetScript("OnMouseUp", GN.Guard("slider " .. name, done)) end
   function s.Refresh()
     s:SetValue(get())
-    value:SetText(get() .. suffix)
+    value:SetText(L[shape]:format(get()))
   end
   return s
 end
@@ -167,7 +189,8 @@ end
 local LIST_WIDTH = 200
 
 -- The compass's scrolling list, shared by the sound and theme drop-downs. A click elsewhere closes it.
--- open(anchor, names, selected, onPick, stay, up, search) shows it under anchor (above it when up): onPick
+-- open(anchor, names, selected, onPick, stay, up, search) shows it under anchor (above it when up). names are
+-- shown as given. onPick
 -- receives the index picked, and stay keeps it open so several choices can be tried. search adds a box to
 -- type in: it narrows the list, the arrow keys move the highlight, Enter picks it and Escape closes.
 local function buildList(parent)
@@ -201,10 +224,10 @@ local function buildList(parent)
   panel(box, 0.12, 1)
   local hint = box:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   hint:SetPoint("LEFT", 6, 0)
-  hint:SetText("Type to search")
+  GN.LocText(hint, "Type to search")
   local none = child:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   none:SetPoint("TOPLEFT", 6, -6)
-  none:SetText("No match")
+  GN.LocText(none, "No match")
 
   local CELL = 22
   local cells, all, matches = {}, {}, {} -- matches holds positions in all
@@ -263,6 +286,7 @@ local function buildList(parent)
     for i, index in ipairs(matches) do
       local cell = cellAt(i)
       cell.text:SetText(all[index])
+      GN.Fit(cell.text, LIST_WIDTH - 44)
       cell:Show()
     end
     for i = #matches + 1, #cells do cells[i]:Hide() end
@@ -317,12 +341,14 @@ local function buildList(parent)
   return list
 end
 
--- The position of the theme in use within the theme list.
-local function themeIndex()
-  for i, name in ipairs(GN.THEME_NAMES) do
-    if name == GN.db.theme then return i end
+-- The themes that can be picked: their ids, the texts to show, and the position of the one in use.
+local function themeList()
+  local ids, texts, at = GN.ThemeKit.Ids(), {}, 1
+  for i, id in ipairs(ids) do
+    texts[i] = GN.ThemeKit.Label(id)
+    if id == GN.db.theme then at = i end
   end
-  return 1
+  return ids, texts, at
 end
 
 -- Shows a silent sample alert in the current theme.
@@ -330,34 +356,61 @@ local function preview(host)
   GN.Preview(GN.db.theme, host)
 end
 
--- Switches to the theme at index, wrapping at both ends.
-local function setTheme(index, host)
-  GN.db.theme = GN.THEME_NAMES[(index - 1) % #GN.THEME_NAMES + 1]
+-- Switches to a theme. Returns nothing.
+local function setTheme(id, host)
+  GN.db.theme = id
+  GN.ThemeKit.Picked(id)
   refreshAll()
   preview(host)
 end
 
 -- The theme row and the two addon-wide switches along the top.
 local function buildTop(view, f)
-  label(f, "Grand Notifier", 16, -14, "GameFontNormalHuge")
-  local command = label(f, "/gnot opens these settings in a window", 16, -44, "GameFontHighlightSmall")
+  label(f, "", 16, -14, "GameFontNormalHuge"):SetText("Grand Notifier")
+  local command = label(f, "/gnot opens these settings in a window", 16, -35, "GameFontHighlightSmall")
   command:SetWidth(210)
+  view.link = check(f, "Match All Grand Addons", 16, -50, function(state) GN.ThemeKit.SetLinked(state) end, 210)
+  view.link:SetScript("OnEnter", GN.Guard("match tip", function()
+    GameTooltip:SetOwner(view.link, "ANCHOR_BOTTOM")
+    GameTooltip:SetText(L["Match All Grand Addons"], 1, 1, 1)
+    GameTooltip:AddLine(GN.ThemeKit.LinkHelp(), 0.8, 0.8, 0.8, true)
+    GameTooltip:Show()
+  end))
+  view.link:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-  label(f, "Theme", 236, -17, "GameFontNormal")
+  GN.Fit(label(f, "Theme", 236, -17, "GameFontNormal"), 50)
   local drop, value = dropdown(f, 316, -12, 124)
   view.theme = value
   drop:SetScript("OnClick", GN.Guard("theme list", function()
-    view.list.open(drop, GN.THEME_NAMES, themeIndex(), function(i) setTheme(i, f) end, false, false, true)
+    local ids, texts, at = themeList()
+    view.list.open(drop, texts, at, function(i) setTheme(ids[i], f) end, false, false, true)
   end))
-  tip(drop, "Theme", "Colors and font of the alerts. Match compass follows Grand Compass HUD.")
-  tip(button(f, "<", 290, -12, 24, function() setTheme(themeIndex() - 1, f) end), "Previous Theme",
+  tip(drop, "Theme", "Colors and font of the alerts.")
+  -- Goes dir places along the list, wrapping at both ends.
+  local function step(dir)
+    local ids, _, at = themeList()
+    setTheme(ids[(at - 1 + dir) % #ids + 1], f)
+  end
+  local previous = button(f, "", 290, -12, 24, function() step(-1) end)
+  previous:SetText("<")
+  tip(previous, "Previous Theme",
     "Applies the theme before this one in the list.")
-  tip(button(f, ">", 444, -12, 24, function() setTheme(themeIndex() + 1, f) end), "Next Theme",
+  local following = button(f, "", 444, -12, 24, function() step(1) end)
+  following:SetText(">")
+  tip(following, "Next Theme",
     "Applies the next theme in the list.")
   tip(button(f, "Preview", 472, -12, 72, function() preview(f) end), "Preview", "Shows a sample alert without its sound.")
+  local create = button(f, "Create", 548, -12, 72, function() GN.ThemeKit.OpenCreator(GN.db.theme) end)
+  create:SetScript("OnEnter", GN.Guard("create tip", function()
+    GameTooltip:SetOwner(create, "ANCHOR_BOTTOM")
+    GameTooltip:SetText(L["Create Themes"], 1, 1, 1)
+    GameTooltip:AddLine(GN.ThemeKit.CreateHelp(), 0.8, 0.8, 0.8, true)
+    GameTooltip:Show()
+  end))
+  create:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-  view.master = check(f, "Notifications Enabled", 236, -46, function(state) GN.db.enabled = state end)
-  view.minimap = check(f, "Show Notifier Icon", 430, -46, function(state) GN.SetIconShown(state) end)
+  view.master = check(f, "Notifications Enabled", 236, -46, function(state) GN.db.enabled = state end, 164)
+  view.minimap = check(f, "Show Notifier Icon", 430, -46, function(state) GN.SetIconShown(state) end, 190)
 end
 
 -- Opens the sound list under drop for the notification def. Each pick is played.
@@ -365,7 +418,7 @@ local function openSounds(view, drop, def)
   local cfg = GN.Config(def.key)
   local names, selected = {}, 1
   for i, sound in ipairs(GN.SOUNDS) do
-    names[i] = sound.name
+    names[i] = GN.SoundName(sound.key)
     if sound.key == cfg.sound then selected = i end
   end
   view.list.open(drop, names, selected, function(i)
@@ -398,8 +451,8 @@ local function buildRow(view, f, def, y)
     view.list:Hide()
     refreshAll()
   end))
-  tooltip(name, function() return def.title end,
-    function() return def.help .. " Click for more settings below." end)
+  tooltip(name, function() return L[def.title] end,
+    function() return L["%s Click for more settings below."]:format(L[def.help]) end)
   if not def.own then
     row.tray = check(f, nil, right - 336, y, function(state) GN.Config(def.key).tray = state end)
     tip(row.tray, "Tray Only", "No alert on screen. It still goes to the tray and rings the bell, with its sound, chat line and flash.")
@@ -416,8 +469,8 @@ end
 -- A scrolling list of every notification under its category, height pixels tall.
 local function buildRows(view, f, height)
   local right = view.width - 40
-  label(f, "Tray Only", right - 352, -74, "GameFontNormalSmall")
-  label(f, "Chat", right - 292, -74, "GameFontNormalSmall")
+  GN.Fit(label(f, "Tray Only", right - 352, -74, "GameFontNormalSmall"), 56)
+  GN.Fit(label(f, "Chat", right - 292, -74, "GameFontNormalSmall"), 36)
   label(f, "Sound", right - 252, -74, "GameFontNormalSmall")
   local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
   scroll:SetPoint("TOPLEFT", 16, -90)
@@ -446,6 +499,7 @@ local function buildDetail(view, f, extra)
   view.help = label(f, "", 16, -456 - extra, "GameFontHighlightSmall")
   view.help:SetWidth(view.width - 32)
   view.help:SetWordWrap(true)
+  GN.Fit(view.help, view.width - 32, 34)
   -- Writes one setting of the selected notification.
   local function write(key)
     return function(state) GN.Config(view.selected.key)[key] = state end
@@ -458,20 +512,20 @@ local function buildDetail(view, f, extra)
     for i, key in ipairs(PLACES) do
       if key == cfg.show then selected = i end
     end
-    view.list.open(where, PLACE_NAMES, selected, function(i)
+    view.list.open(where, translated(PLACE_NAMES), selected, function(i)
       cfg.show = PLACES[i]
       refreshAll()
     end, false, true)
   end))
   tip(where, "Where It Shows", "The zone this alert pops up in. Every alert uses zone 1 unless you change it here. Use Move Alerts to place the zones.")
-  view.trayNote = label(f, "Goes to the tray, nothing pops up.", 16, y - 5, "GameFontDisable")
-  view.stay = check(f, "Stay Until Clicked", 166, y, write("stay"))
+  view.trayNote = GN.Fit(label(f, "Goes to the tray, nothing pops up.", 16, y - 5, "GameFontDisable"), 300)
+  view.stay = check(f, "Stay Until Clicked", 166, y, write("stay"), 134)
   tip(view.stay, "Stay Until Clicked", "Keeps the alert on screen until you click it.")
-  view.screen = check(f, "Screen Alert", 16, y, write("screen"))
-  view.flash = check(f, "Taskbar Flash", 330, y, write("flash"))
+  view.screen = check(f, "Screen Alert", 16, y, write("screen"), 280)
+  view.flash = check(f, "Taskbar Flash", 330, y, write("flash"), 230)
   button(f, "Test", view.width - 66, y, 50, function() view.selected.test() end)
   y = y - 30
-  view.volume = slider(f, "Volume", 16, y, 70, 120, { 0, 100, 5 }, "%",
+  view.volume = slider(f, "Volume", 16, y, 70, 120, { 0, 100, 5 }, "%d%%",
     function() return GN.Config(view.selected.key).volume end, write("volume"), function()
       local cfg = GN.Config(view.selected.key)
       GN.Sound(cfg.sound, cfg.volume)
@@ -484,8 +538,8 @@ local function buildDetail(view, f, extra)
   banner:SetPoint("TOPLEFT", 270, y)
   banner:SetSize(320, 24)
   view.banner = banner
-  view.icon = check(banner, "Spell Icon", 0, 0, write("icon"))
-  view.caster = check(banner, "Caster Name", 100, 0, write("caster"))
+  view.icon = check(banner, "Spell Icon", 0, 0, write("icon"), 72)
+  view.caster = check(banner, "Caster Name", 100, 0, write("caster"), 90)
   local drop, value = dropdown(banner, 220, 0, 100)
   view.size = value
   drop:SetScript("OnClick", GN.Guard("size list", function()
@@ -493,7 +547,7 @@ local function buildDetail(view, f, extra)
     for i, size in ipairs(SIZES) do
       if size == GN.Config("aimed").size then selected = i end
     end
-    view.list.open(drop, SIZES, selected, function(i)
+    view.list.open(drop, translated(SIZES), selected, function(i)
       GN.Config("aimed").size = SIZES[i]
       refreshAll()
       view.selected.test()
@@ -525,7 +579,7 @@ local GOLDEN = { 0xF6 / 255, 0xBD / 255, 0x2D / 255 }
 -- The bell colour controls: a swatch that opens the picker, and two quick choices. Returns a function that
 -- redraws them.
 local function bellColor(parent, x, y)
-  label(parent, "Bell Color", x, y - 6)
+  GN.Fit(label(parent, "Bell Color", x, y - 6), 78)
   local swatch = CreateFrame("Button", nil, parent)
   swatch:SetSize(40, 20)
   swatch:SetPoint("TOPLEFT", x + 84, y - 2)
@@ -552,27 +606,43 @@ local function bellColor(parent, x, y)
   end
 end
 
+-- The language drop-down at x, y. lists returns the scrolling list it opens, which goes above it. Returns a
+-- function that redraws it.
+local function language(parent, x, y, width, lists)
+  local drop, value = dropdown(parent, x, y, width)
+  drop:SetScript("OnClick", GN.Guard("language list", function()
+    local choices, names, selected = GN.LanguageList(), {}, 1
+    for i, choice in ipairs(choices) do
+      names[i] = choice.text
+      if choice.value == GN.db.language then selected = i end
+    end
+    lists().open(drop, names, selected, function(i) GN.SetLanguage(choices[i].value) end, false, true)
+  end))
+  tip(drop, "Language", "The language of Grand Notifier's own texts. Automatic follows the language of your game. Entries already in the tray stay as they were written.")
+  return function() value:SetText(GN.LanguageLabel()) end
+end
+
 -- The page for settings shared by all alerts.
 local function buildDisplay(view, f)
   header(f, "On Screen", 16, -84, view.width - 32)
-  local function setting(name, y, range, suffix, key, help, changed, done)
-    local s = slider(f, name, 16, y, 190, 220, range, suffix, function() return GN.db[key] end, function(v)
+  local function setting(name, y, range, shape, key, help, changed, done)
+    local s = slider(f, name, 16, y, 190, 220, range, shape, function() return GN.db[key] end, function(v)
       GN.db[key] = v
       if changed then changed() end
     end, done)
     tip(s, name, help)
     view.sliders[#view.sliders + 1] = s
   end
-  setting("Most Alerts per Zone", -116, { 1, 6, 1 }, "", "maxAlerts",
+  setting("Most Alerts per Zone", -116, { 1, 6, 1 }, "%d", "maxAlerts",
     "How many alerts each zone holds. Older ones make room for new ones and stay in the tray.")
-  setting("Time on Screen", -146, { 3, 20, 1 }, " s", "duration", "How long an alert stays before it fades.")
+  setting("Time on Screen", -146, { 3, 20, 1 }, LocKey("%d s"), "duration", "How long an alert stays before it fades.")
   local function repaint() GN.ApplyTheme(true) end
-  setting("Alert Background", -176, { 10, 100, 5 }, "%", "alertOpacity",
+  setting("Alert Background", -176, { 10, 100, 5 }, "%d%%", "alertOpacity",
     "Lower is more see-through. Text and icons keep their strength. Let go to see a sample.", repaint,
     function() preview(view.frame) end)
-  setting("Tray Background", -206, { 10, 100, 5 }, "%", "trayOpacity",
+  setting("Tray Background", -206, { 10, 100, 5 }, "%d%%", "trayOpacity",
     "The same for the notification tray. Open it with Recent to watch it change.", repaint)
-  setting("Overall Volume", -236, { 0, 100, 5 }, "%", "volume",
+  setting("Overall Volume", -236, { 0, 100, 5 }, "%d%%", "volume",
     "For all alert sounds. Each alert also has its own volume. Let go to hear a whisper sound.", nil,
     function() GN.Sound("tell") end)
   header(f, "Bell", 16, -280, view.width - 32)
@@ -581,13 +651,37 @@ local function buildDisplay(view, f)
     refreshAll()
   end)
   tip(view.style, "Icon Style", "A floating bell you can drag anywhere, or a button on the minimap.")
+  -- The steps are the loudness levels the bell sound comes in.
+  local click = slider(f, "Click Volume", 230, -313, 340, 130, { 0, 100, 25 }, "%d%%",
+    function() return GN.db.bellVolume end, function(v) GN.db.bellVolume = v end,
+    function() GN.Sound(GN.db.bellSound, GN.db.bellVolume) end)
+  tip(click, "Click Volume", "How loud the bell sounds when you click it. 0% is silent. Let go to hear it.")
+  view.sliders[#view.sliders + 1] = click
+  GN.Fit(label(f, "Click Sound", 398, -351), 82)
+  local drop, sound = dropdown(f, 484, -345, 150)
+  view.bellSound = sound
+  drop:SetScript("OnClick", GN.Guard("bell sound list", function()
+    local names, selected = {}, 1
+    for i, key in ipairs(GN.BELL_SOUNDS) do
+      names[i] = GN.SoundName(key)
+      if key == GN.db.bellSound then selected = i end
+    end
+    view.list.open(drop, names, selected, function(i)
+      GN.db.bellSound = GN.BELL_SOUNDS[i]
+      GN.Sound(GN.db.bellSound, GN.db.bellVolume)
+      refreshAll()
+    end, true)
+  end))
+  tip(drop, "Click Sound", "The sound the bell makes when you click it. Pick one to hear it.")
   view.bellColor = bellColor(f, 16, -345)
   tip(button(f, "Run Setup", 16, -392, 190, function()
     if window then window:Hide() end
     GN.StartSetup()
   end), "Run Setup", "Opens the first-run setup again. Nothing is reset. /gnot install does the same.")
-  view.hideInvites = check(f, "Hide the Game's Group and Guild Invite Windows", 230, -392, function(state) GN.db.hideInvites = state end)
+  view.hideInvites = check(f, "Hide the Game's Group and Guild Invite Windows", 230, -392, function(state) GN.db.hideInvites = state end, view.width - 270)
   tip(view.hideInvites, "Invite Windows", "Our alert takes the place of the game's window. In combat, or if you close the alert, the game's window comes back.")
+  header(f, "Language", 16, -436, view.width - 32)
+  view.language = language(f, 16, -468, 220, function() return view.list end)
 end
 
 -- Switches every notification on or off.
@@ -621,8 +715,8 @@ local function buildBottom(view, f, extra)
   view.errors:EnableMouse(true)
   local errorText = view.errors:CreateFontString(nil, "OVERLAY", "GameFontRedSmall")
   errorText:SetPoint("RIGHT")
-  errorText:SetText("Internal errors (hover)")
-  tooltip(view.errors, function() return "Errors" end, function() return table.concat(GN.errors, "\n") end)
+  GN.Fit(GN.LocText(errorText, "Internal errors (hover)"), 150)
+  tooltip(view.errors, function() return L["Errors"] end, function() return table.concat(GN.errors, "\n") end)
 end
 
 -- Redraws one copy from the saved settings.
@@ -634,7 +728,8 @@ local function refresh(view)
     if row.tray then
       local only = GN.Config(row.def.key).tray
       row.tray:SetChecked(only)
-      row.text:SetText(only and (row.def.title .. "  |cff8c8c8ctray only|r") or row.def.title)
+      local title = L[row.def.title]
+      row.text:SetText(only and (title .. "  |cff8c8c8c" .. L["tray only"] .. "|r") or title)
     end
     row.sound:SetText(GN.SoundName(GN.Config(row.def.key).sound))
     local shade = on and 1 or 0.45
@@ -643,8 +738,10 @@ local function refresh(view)
   end
   local def = view.selected
   local cfg = GN.Config(def.key)
-  view.title:SetText(def.title)
-  view.help:SetText(def.key == "interrupt" and (def.help .. " Found: " .. GN.KnownControls() .. ".") or def.help)
+  view.title:SetText(L[def.title])
+  GN.Fit(view.title)
+  view.help:SetText(def.key == "interrupt" and L["%s Found: %s."]:format(L[def.help], GN.KnownControls()) or L[def.help])
+  GN.Fit(view.help)
   view.screen:SetChecked(cfg.screen)
   view.screen:SetShown(def.own == true)
   local pops = not def.own and not cfg.tray -- the zone and staying up mean nothing for the tray only
@@ -653,25 +750,28 @@ local function refresh(view)
   view.trayNote:SetShown(not def.own and cfg.tray)
   view.stay:SetChecked(cfg.stay)
   for i, key in ipairs(PLACES) do
-    if key == cfg.show then view.place:SetText(PLACE_NAMES[i]) end
+    if key == cfg.show then view.place:SetText(L[PLACE_NAMES[i]]) end
   end
   for _, s in ipairs(view.sliders) do s.Refresh() end
   view.alerts:SetShown(not view.showDisplay)
   view.display:SetShown(view.showDisplay == true)
-  view.page:SetText(view.showDisplay and "Alert Settings" or "Display Settings")
+  caption(view.page, view.showDisplay and L["Alert Settings"] or L["Display Settings"])
   view.flash:SetChecked(cfg.flash)
   view.banner:SetShown(def.key == "aimed")
   local aimed = GN.Config("aimed")
   view.icon:SetChecked(aimed.icon)
   view.caster:SetChecked(aimed.caster)
-  view.size:SetText(aimed.size)
+  view.size:SetText(L[aimed.size])
   view.master:SetChecked(GN.db.enabled)
   view.minimap:SetChecked(GN.db.minimap)
-  view.style:SetText(GN.db.iconStyle == "minimap" and "Icon: Minimap button" or "Icon: Floating bell")
-  view.theme:SetText(GN.db.theme)
+  caption(view.style, GN.db.iconStyle == "minimap" and L["Icon: Minimap button"] or L["Icon: Floating bell"])
+  view.theme:SetText(GN.ThemeKit.Label(GN.db.theme))
+  view.link:SetChecked(GN.ThemeKit.Linked())
+  view.language()
   view.bellColor()
+  view.bellSound:SetText(GN.SoundName(GN.db.bellSound))
   view.hideInvites:SetChecked(GN.db.hideInvites)
-  view.move:SetText(GN.Unlocked() and "Lock Alerts" or "Move Alerts")
+  caption(view.move, GN.Unlocked() and L["Lock Alerts"] or L["Move Alerts"])
   view.errors:SetShown(#GN.errors > 0)
 end
 
@@ -679,10 +779,18 @@ function refreshAll()
   for _, view in ipairs(views) do refresh(view) end
   if GN.RefreshSetup then GN.RefreshSetup() end
 end
+GN.OnLocaleChange(function()
+  for _, reach in ipairs(reaches) do reach() end
+  refreshAll()
+end)
 
 -- What the setup window (Setup.lua) shares with the settings.
 GN.ui = { panel = panel, label = label, rule = rule, button = button, tip = tip, check = check, slider = slider,
-  dropdown = dropdown, buildList = buildList, bellColor = bellColor, refreshAll = function() refreshAll() end }
+  dropdown = dropdown, buildList = buildList, bellColor = bellColor, language = language, caption = caption,
+  translated = translated, themeList = themeList, refreshAll = function() refreshAll() end }
+
+-- Reads every control again, for a change made outside the settings. Returns nothing.
+function GN.RefreshOptions() refreshAll() end
 
 -- Fills f, at least WIDTH wide and PAGE_HEIGHT tall, with the controls. Returns the view.
 local function buildBody(f)

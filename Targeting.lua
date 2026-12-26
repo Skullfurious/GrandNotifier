@@ -4,6 +4,8 @@ local _, GN = ...
 -- Outside instances the client lets addons compare a nameplate's target with you. Inside instances that
 -- comparison is hidden and no alert is raised.
 
+local L = GN.L
+
 local REPEAT_AFTER = 8 -- seconds before the same nameplate can alert again
 
 local plates, watching, lastAlert = {}, {}, {}
@@ -43,13 +45,13 @@ GN.Define({
   key = "targetedPlayer", category = "combat", title = "Enemy player targeting you",
   help = "Needs enemy nameplates switched on, and only sees enemies close enough to have one. Does not work inside instances.",
   on = true, sound = "alarm", chat = false, flash = true,
-  test = function() GN.Notify("targetedPlayer", "Enemy Rogue", nil, true) end,
+  test = function() GN.Notify("targetedPlayer", L["Enemy Rogue"], nil, true) end,
 })
 GN.Define({
   key = "targetedNPC", category = "combat", title = "Enemy creature targeting you",
   help = "The same for creatures, and also needs enemy nameplates switched on. Noisy while questing, so it starts switched off.",
   on = false, sound = "ping", chat = false, flash = false,
-  test = function() GN.Notify("targetedNPC", "Defias Bandit", nil, true) end,
+  test = function() GN.Notify("targetedNPC", L["Defias Bandit"], nil, true) end,
 })
 
 local scanner = CreateFrame("Frame")
@@ -149,7 +151,7 @@ local function banner(unit)
     return fs
   end
   b.head = text("danger", 11, 110, "LEFT")
-  b.head:SetText("CAST ON YOU")
+  GN.Fit(GN.LocText(b.head, "CAST ON YOU"), 110)
   b.spell = text("text", 18, 246, "LEFT")
   b.caster = text("accent", 11, 130, "RIGHT")
   b:Hide()
@@ -223,7 +225,7 @@ GN.Define({
   extra = { size = "Medium", icon = true, caster = true },
   test = function()
     local b = banner("test")
-    fillBanner(b, "Frostbolt", "Interface\\Icons\\Spell_Frost_FrostBolt02", "Defias Mage")
+    fillBanner(b, L["Frostbolt"], "Interface\\Icons\\Spell_Frost_FrostBolt02", L["Defias Mage"])
     GN.Effects("aimed")
     b:SetAlpha(1)
     b:Show()

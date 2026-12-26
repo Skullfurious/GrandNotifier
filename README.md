@@ -13,7 +13,7 @@ Grand Notifier keeps you on top of combat interrupts, incoming casts, whispers, 
 - **Per-Alert Customization** — Every alert has its own enable toggle, **Test** button, **Tray Only** switch, zone, chat output, taskbar flash, volume, and searchable sound picker (with instant preview on selection).
 - **Accept and Decline Buttons** — Invites, summons, resurrections, duels, ready checks and battlegrounds can be answered on the alert. The buttons press the ones in the game's own window and are hidden in combat.
 - **Auction & Alt-Mail Awareness** — Remembers posted auction prices, alerts when an auction sells, and tracks letters sent between your own characters on the same account so the recipient sees sender and contents at login.
-- **Grand Compass HUD Theme Sync** — Defaults to **Match compass**, automatically inheriting **Grand Compass HUD**'s active hairline border color, palette, and font (while keeping the critical *Cast aimed at you* banner unmistakably red).
+- **Themes** — The same 24 themes as the other Grand addons, plus your own made in Grand Creator Kit. **Match All Grand Addons** keeps all of them on one theme: pick it in any, and the rest follow. The *Cast aimed at you* banner keeps its own colors.
 
 ---
 
@@ -64,6 +64,7 @@ World of Warcraft Forever shields select combat and instance values from addons;
 | `Buttons.lua` | Accept and decline buttons on alerts |
 | `Targeting.lua` | Enemy targeting and incoming-cast detection |
 | `Interrupt.lua` | Kick / stun prompt logic |
+| `Locales/` | Language choice and one translation file per language |
 | `Libs/` | LibStub and LibEditMode (unmodified, licence included) |
 | `Tray.lua` | Notification history store, swipeable tray, and bell button |
 | `Setup.lua` | First-run setup window |
