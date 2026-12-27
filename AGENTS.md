@@ -1,0 +1,17 @@
+# Grand Notifier
+
+Alerts and a notification tray for World of Warcraft Forever (Interface 16001). `README.md` lists the features and each Lua file's role. Rules shared by every Grand addon are in `..\AGENTS.md` (the maintainer's working folder, not part of this repository). Read it first unless it is already in context.
+
+## Status
+
+- The TOC says 0.2.0, and a long "Unreleased" list sits on top of it. No tag or GitHub release exists.
+- **Next:** draft release packaging modelled on `..\GrandCompassHUD`: `.pkgmeta`, `.github/workflows/release.yml` and `RELEASE_NOTES.md`, leaving out the documents and the `full-deploy` pair.
+- Backlog: `NEXT_STEPS.md`.
+
+## Facts
+
+- Command: `/gnot` (`/gnot install` runs the setup). Saved variables: `GrandNotifierDB`.
+- Version: `## Version` in `GrandNotifier.toc`; history in `CHANGELOG.txt`.
+- Optional: Grand Creator Kit (themes), Grand Compass HUD (`Tray.lua` reads its tooltip timings, `GrandCompassHUDDB.tipP`).
+- `Libs/` is unmodified third-party code (LibStub, LibEditMode). Do not edit it, and skip it when searching.
+- `ThemeKit.lua` and `Locales\Locale.lua` are copies; change only the masters in `..\theme-kit` and `..\locale-kit`.
