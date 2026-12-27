@@ -11,6 +11,7 @@ Alerts and a notification tray for World of Warcraft Forever (Interface 16001). 
 ## Facts
 
 - Command: `/gnot` (`/gnot install` runs the setup). Saved variables: `GrandNotifierDB`.
+- Licence: GPL-3.0-or-later (`LICENSE`); outside code is listed in `NOTICE.md`.
 - Version: `## Version` in `GrandNotifier.toc`; history in `CHANGELOG.txt`.
 - Optional: Grand Creator Kit (themes), Grand Compass HUD (`Tray.lua` reads its tooltip timings, `GrandCompassHUDDB.tipP`).
 - `Libs/` is unmodified third-party code (LibStub, LibEditMode). Do not edit it, and skip it when searching.

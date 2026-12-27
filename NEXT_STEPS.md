@@ -2,8 +2,7 @@
 
 Ordered. The item being worked on is under "Next" in `AGENTS.md`; when it is done, move the first one here up.
 
-1. Add a `LICENSE`. The repository is public and has none, only the one inside `Libs/LibEditMode`. The maintainer picks the licence (Compass HUD, Creator Kit and Navigator use GPL-3.0-or-later).
-2. Choose the version for the "Unreleased" changes, date it, and check `README.md` and `CURSEFORGE.md` against them.
+1. Choose the version for the "Unreleased" changes, date it, and check `README.md` and `CURSEFORGE.md` against them.
 
 ## To test in game (maintainer)
 
