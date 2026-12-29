@@ -1,0 +1,15 @@
+- The addon can be shown in other languages: German, Spanish, French, Korean, Brazilian Portuguese, Russian, and Simplified and Traditional Chinese. It follows the language of the game, or the choice under Display Settings and in the setup.
+- Group and guild invites: the game's own window is hidden while the alert's buttons can answer it. It comes back in combat or when you close the alert. There is a switch under Display Settings.
+- Clicking the bell rings it, with a small bell sound. Pick one of five, and its volume or silence, under Display Settings. They can also be picked for any alert.
+- A short setup opens the first time: theme and bell color, volume with a random test alert, and which alerts pop up. A sample alert and tray beside it show every change. "/gnot install" runs it again.
+- An overall volume slider, and a "Make Golden" button for the bell, both under Display Settings.
+- Fixed the away alerts getting stuck. They leave when you move, fight or are no longer away, a newer alert can take their place, and Test alerts always fade.
+- Auction sold and won pop up again. Whispers and new mail start in the tray only. This is applied once to saved settings.
+- While mail is waiting, further sales still pop up, with a soft sound.
+- Tray: the separate Undo button is gone. After Clear all, the same button says Undo and brings everything back.
+- Every alert pops up in one place again, which you can drag. A second zone can be used for the alerts you choose.
+- A "Tray Only" box on every row, beside Chat. Whispers, new mail, expired auctions, repairs, full bags, declined applications and friends start with it on.
+- The settings window is wider.
+- The bell can have its own color, or follow the theme as before.
+- Background sliders: 100% is now solid. The defaults are 75% for alerts and 90% for the tray, and saved values are reset once to match.
+- Licensed under GPL-3.0-or-later.
