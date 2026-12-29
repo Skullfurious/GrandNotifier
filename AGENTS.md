@@ -4,8 +4,8 @@ Alerts and a notification tray for World of Warcraft Forever (Interface 16001). 
 
 ## Status
 
-- The TOC says 0.2.0, and a long "Unreleased" list sits on top of it. No tag or GitHub release exists.
-- **Next:** draft release packaging modelled on `..\GrandCompassHUD`: `.pkgmeta`, `.github/workflows/release.yml` and `RELEASE_NOTES.md`, leaving out the documents and the `full-deploy` pair.
+- The TOC says 0.2.0, and a long "Unreleased" list sits on top of it. `.pkgmeta` and `.github/workflows/release.yml` are ready; no tag or GitHub release exists yet.
+- **Next:** choose the version for the "Unreleased" changes, check `README.md` against them, and publish with `..\publish.ps1 GrandNotifier <Version>` when asked.
 - Backlog: `NEXT_STEPS.md`.
 
 ## Facts

@@ -2,7 +2,7 @@
 
 Ordered. The item being worked on is under "Next" in `AGENTS.md`; when it is done, move the first one here up.
 
-1. Choose the version for the "Unreleased" changes, date it, and check `README.md` and `CURSEFORGE.md` against them.
+1. After creating the CurseForge project: add `## X-Curse-Project-ID` to `GrandNotifier.toc` and run `..\publish.ps1 -SetCurseToken`.
 
 ## To test in game (maintainer)
 

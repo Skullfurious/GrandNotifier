@@ -1,0 +1,13 @@
+package-as: GrandNotifier
+
+manual-changelog:
+  filename: RELEASE_NOTES.md
+  markup-type: markdown
+
+ignore:
+  - README.md
+  - AGENTS.md
+  - CLAUDE.md
+  - NEXT_STEPS.md
+  - CHANGELOG.txt
+  - RELEASE_NOTES.md
