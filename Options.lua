@@ -19,6 +19,7 @@ local window, views = nil, {}
 
 -- The compass's colours.
 local BORDER, RULE = { 0.6, 0.5, 0.3, 1 }, { 0.55, 0.42, 0.24, 0.8 }
+local LIST_CORNER_OPTS = { size = 7, thickness = 1.5, inset = 2, alpha = 0.80, layer = "OVERLAY", sublevel = 2 }
 
 local refreshAll -- defined below; every change redraws both copies of the controls
 
@@ -199,6 +200,7 @@ local function buildList(parent)
   list:SetClampedToScreen(true)
   list:EnableMouse(true)
   panel(list, 0.06, 0.98)
+  GN.DecoratePanel(list, LIST_CORNER_OPTS)
   list:Hide()
   local catcher = CreateFrame("Button", nil, list)
   catcher:SetAllPoints(UIParent)
@@ -325,6 +327,7 @@ local function buildList(parent)
     box:SetShown(search == true)
     scroll:SetPoint("TOPLEFT", 4, -top)
     list:SetSize(LIST_WIDTH, math.min(#names * CELL + top + 4, 300))
+    GN.DecoratePanel(list, LIST_CORNER_OPTS)
     list:ClearAllPoints()
     if up then
       list:SetPoint("BOTTOMLEFT", anchor, "TOPLEFT", 0, 2)
@@ -836,6 +839,7 @@ local function build()
   f:SetScript("OnDragStart", f.StartMoving)
   f:SetScript("OnDragStop", f.StopMovingOrSizing)
   panel(f, 0.06, 0.97)
+  GN.DecoratePanel(f)
   tinsert(UISpecialFrames, "GrandNotifierWindow") -- Esc closes it, as in the compass
   local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", -2, -4)

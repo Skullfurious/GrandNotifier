@@ -37,7 +37,12 @@ GN.OnLocaleChange(function()
   for fs in pairs(rooms) do GN.Fit(fs) end
 end)
 
-local plates, texts = {}, {}
+local plates, texts, panels, panelByFrame = {}, {}, {}, {}
+
+local PLATE_SCAN_OPTS = { inset = 1, layer = "BACKGROUND", sublevel = 1, autoResize = true }
+local PLATE_CORNER_OPTS = { size = 9, thickness = 1.5, inset = 4, alpha = 0.9, layer = "OVERLAY", sublevel = 2 }
+local PANEL_SCAN_OPTS = { inset = 1, layer = "BACKGROUND", sublevel = 1, autoResize = true }
+local PANEL_CORNER_OPTS = { size = 10, thickness = 1.5, inset = 3, alpha = 0.85, layer = "OVERLAY", sublevel = 2 }
 
 -- Fills tex with a colour whose opacity runs from "from" to "to": left to right, or bottom to top.
 local function gradient(tex, orientation, c, from, to)
@@ -60,7 +65,14 @@ local function paintPlate(p, t)
     gradient(line.before, orientation, edge, 0, a)
     gradient(line.after, orientation, edge, a, 0)
   end
-  for _, tex in ipairs(p.corners) do tex:SetColorTexture(t.accent[1], t.accent[2], t.accent[3], 0.9) end
+  if p.frame and p.fill then Kit.ApplyScanlines(p.frame, t, PLATE_SCAN_OPTS) end
+  if p.frame and p.hasCorners then Kit.ApplyCornerOrnaments(p.frame, t, PLATE_CORNER_OPTS) end
+end
+
+-- Applies the active theme's scanlines and corner ornaments to a registered UI panel frame.
+local function paintDecorPanel(entry, t)
+  Kit.ApplyScanlines(entry.frame, t, entry.scanOpts or PANEL_SCAN_OPTS)
+  Kit.ApplyCornerOrnaments(entry.frame, t, entry.cornerOpts or PANEL_CORNER_OPTS)
 end
 
 local function paintText(entry, t)
@@ -109,7 +121,7 @@ end
 -- the top and bottom lines a soft glow. strength scales the lines' opacity. opacity names the setting that
 -- thins the background, if any. Returns the plate.
 function GN.Plate(frame, reachX, reachY, corners, strength, opacity)
-  local p = { lines = {}, corners = {}, strength = strength or 1, opacity = opacity }
+  local p = { frame = frame, lines = {}, hasCorners = corners and true or false, strength = strength or 1, opacity = opacity }
   p.fill = frame:CreateTexture(nil, "BACKGROUND")
   p.fill:SetAllPoints()
   for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
@@ -117,18 +129,6 @@ function GN.Plate(frame, reachX, reachY, corners, strength, opacity)
     p.lines[#p.lines + 1] = hairline(frame, side, 1, horizontal and reachX or reachY, 0, 0.9, "BORDER")
     if corners and horizontal then
       p.lines[#p.lines + 1] = hairline(frame, side, 4, reachX, 1.5, 0.18, "BORDER")
-    end
-  end
-  if corners then
-    for _, point in ipairs({ "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }) do
-      local x = point:find("LEFT") and 4 or -4
-      local y = point:find("TOP") and -4 or 4
-      for _, size in ipairs({ { 9, 1.5 }, { 1.5, 9 } }) do
-        local tex = frame:CreateTexture(nil, "ARTWORK")
-        tex:SetPoint(point, x, y)
-        tex:SetSize(size[1], size[2])
-        p.corners[#p.corners + 1] = tex
-      end
     end
   end
   plates[#plates + 1] = p
@@ -154,12 +154,28 @@ function GN.DrawPlate(p, progress)
     line.before:SetAlpha(ends)
     line.after:SetAlpha(ends)
   end
-  for _, tex in ipairs(p.corners) do tex:SetAlpha(ends) end
+  if p.hasCorners and p.frame then Kit.SetCornerOrnamentsAlpha(p.frame, ends) end
+end
+
+-- Registers frame for theme-controlled scanlines and corner ornaments and applies them now.
+-- Safe to call again after resizing frame; it reuses the existing registration.
+function GN.DecoratePanel(frame, cornerOpts, scanOpts)
+  if not frame then return end
+  local entry = panelByFrame[frame]
+  if not entry then
+    entry = { frame = frame, cornerOpts = cornerOpts, scanOpts = scanOpts }
+    panelByFrame[frame] = entry
+    panels[#panels + 1] = entry
+  else
+    if cornerOpts then entry.cornerOpts = cornerOpts end
+    if scanOpts then entry.scanOpts = scanOpts end
+  end
+  paintDecorPanel(entry, GN.Theme())
 end
 
 -- A single hairline along the top of frame that fades out reach pixels past each end. Returns nothing.
 function GN.Rule(frame, reach)
-  local p = { lines = { hairline(frame, "TOP", 1, reach, 0, 0.6, "ARTWORK") }, corners = {}, strength = 1 }
+  local p = { lines = { hairline(frame, "TOP", 1, reach, 0, 0.6, "ARTWORK") }, strength = 1 }
   plates[#plates + 1] = p
   paintPlate(p, GN.Theme())
 end
@@ -193,9 +209,12 @@ GN.On("DISPLAY_SIZE_CHANGED", rescaled)
 local lastThemeSig
 local function themeSig(t)
   local bg, ac, tx, ed = t.bg, t.accent, t.text, t.edge or t.accent
-  return string.format("%.3f,%.3f,%.3f|%.3f,%.3f,%.3f|%.3f,%.3f,%.3f|%.3f,%.3f,%.3f|%s|%s|%s",
+  local sc = t.scanlineColor or bg
+  return string.format("%.3f,%.3f,%.3f|%.3f,%.3f,%.3f|%.3f,%.3f,%.3f|%.3f,%.3f,%.3f|%s|%s|%s|%s|%.3f|%d|%.3f,%.3f,%.3f|%s",
     bg[1], bg[2], bg[3], ac[1], ac[2], ac[3], tx[1], tx[2], tx[3], ed[1], ed[2], ed[3],
-    tostring(t.font or ""), tostring(t.alpha or 0.9), tostring(t.outline ~= false))
+    tostring(t.font or ""), tostring(t.alpha or 0.9), tostring(t.outline ~= false),
+    tostring(t.scanlines ~= false), t.scanlineAlpha or 0.28, t.scanlineSpacing or 4,
+    sc[1], sc[2], sc[3], tostring(t.cornerOrnaments ~= false))
 end
 
 local hooks = {}
@@ -213,6 +232,7 @@ function GN.ApplyTheme(force)
   if not force and sig == lastThemeSig then return end
   lastThemeSig = sig
   for _, p in ipairs(plates) do paintPlate(p, t) end
+  for _, entry in ipairs(panels) do paintDecorPanel(entry, t) end
   for _, entry in ipairs(texts) do paintText(entry, t) end
   for _, fn in ipairs(hooks) do fn(t) end
 end

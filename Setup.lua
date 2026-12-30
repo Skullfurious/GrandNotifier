@@ -157,6 +157,7 @@ local function build()
   f:SetScript("OnDragStart", f.StartMoving)
   f:SetScript("OnDragStop", f.StopMovingOrSizing)
   ui.panel(f, 0.06, 0.98)
+  GN.DecoratePanel(f)
   f:Hide()
   tinsert(UISpecialFrames, "GrandNotifierSetup") -- Esc closes it
   ui.label(f, "GRAND NOTIFIER SETUP", 20, -14, "GameFontNormalLarge")
