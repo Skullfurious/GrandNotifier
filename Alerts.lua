@@ -330,6 +330,9 @@ local function obtain(area)
   if spare then return spare end
   local t = create()
   toasts[#toasts + 1] = t
+  if #toasts <= 2 and GN.ThemeKit and GN.ThemeKit.RegisterWeatherBox then
+    GN.ThemeKit.RegisterWeatherBox("notifier.alert" .. #toasts, t, { insetX = 4, topOffset = 0, priority = 55 })
+  end
   return t
 end
 

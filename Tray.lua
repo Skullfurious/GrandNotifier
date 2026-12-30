@@ -474,6 +474,9 @@ local function build()
   tray:SetScript("OnUpdate", GN.Guard("tray animation", animate))
   tray:SetScript("OnHide", GN.Guard("tray close", closed))
   tinsert(UISpecialFrames, "GrandNotifierTray") -- Esc closes it
+  if GN.ThemeKit and GN.ThemeKit.RegisterWeatherBox then
+    GN.ThemeKit.RegisterWeatherBox("notifier.tray", tray, { insetX = 4, topOffset = 0, priority = 60 })
+  end
 end
 
 -- Opens the tray beside the icon, towards the middle of the screen.

@@ -841,6 +841,9 @@ local function build()
   panel(f, 0.06, 0.97)
   GN.DecoratePanel(f)
   tinsert(UISpecialFrames, "GrandNotifierWindow") -- Esc closes it, as in the compass
+  if GN.ThemeKit and GN.ThemeKit.RegisterWeatherBox then
+    GN.ThemeKit.RegisterWeatherBox("notifier.window", f, { insetX = 4, topOffset = 0, priority = 20 })
+  end
   local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", -2, -4)
   f:Hide()

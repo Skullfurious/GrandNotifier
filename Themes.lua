@@ -307,3 +307,117 @@ Kit.RegisterDebug("notifier", {
   status = DebugStatus,
   detail = DebugDetail,
 })
+
+local GOLDEN_BELL = { 0xF6 / 255, 0xBD / 255, 0x2D / 255 }
+
+-- Refreshes the options window/page if currently built.
+local function refreshOptions()
+  if GN.RefreshOptions then GN.RefreshOptions() end
+end
+
+-- True when the bell is currently set to the golden colour preset.
+local function isGoldenBell()
+  local c = GN.db and GN.db.bellColor
+  return type(c) == "table"
+    and math.abs((c[1] or 0) - GOLDEN_BELL[1]) < 0.01
+    and math.abs((c[2] or 0) - GOLDEN_BELL[2]) < 0.01
+    and math.abs((c[3] or 0) - GOLDEN_BELL[3]) < 0.01
+end
+
+-- Publishes Grand Notifier's key boolean toggles into the shared GrandThemeLink.settings registry (idempotent on locale change).
+local function registerSettings()
+  if not Kit.RegisterSettings then return end
+  local L = GN.L
+  Kit.RegisterSettings("GrandNotifier", {
+    {
+      id = "notifier.enabled",
+      label = L["Notifications Enabled"],
+      get = function() return GN.db ~= nil and GN.db.enabled == true end,
+      set = function(v)
+        if not GN.db then return end
+        GN.db.enabled = v and true or false
+        refreshOptions()
+      end,
+      combatSafe = true,
+      keywords = "notifier alerts notifications enable disable master",
+    },
+    {
+      id = "notifier.icon",
+      label = L["Show Notifier Icon"],
+      get = function() return GN.db ~= nil and GN.db.minimap == true end,
+      set = function(v)
+        if not GN.db then return end
+        if GN.SetIconShown then GN.SetIconShown(v and true or false) else GN.db.minimap = v and true or false end
+        refreshOptions()
+      end,
+      combatSafe = true,
+      keywords = "notifier icon bell minimap show hide",
+    },
+    {
+      id = "notifier.floatingBell",
+      label = L["Icon: Floating bell"],
+      get = function() return GN.db ~= nil and GN.db.iconStyle ~= "minimap" end,
+      set = function(v)
+        if not GN.db then return end
+        if GN.SetIconStyle then GN.SetIconStyle(v and "bell" or "minimap") else GN.db.iconStyle = v and "bell" or "minimap" end
+        refreshOptions()
+      end,
+      combatSafe = true,
+      keywords = "notifier bell floating minimap icon style",
+    },
+    {
+      id = "notifier.golden",
+      label = L["Make Golden"],
+      get = isGoldenBell,
+      set = function(v)
+        if not GN.db then return end
+        GN.db.bellColor = v and { GOLDEN_BELL[1], GOLDEN_BELL[2], GOLDEN_BELL[3] } or nil
+        if GN.PaintBell then GN.PaintBell() end
+        refreshOptions()
+      end,
+      combatSafe = true,
+      keywords = "notifier gold golden bell color theme",
+    },
+    {
+      id = "notifier.hideInvites",
+      label = L["Hide the Game's Group and Guild Invite Windows"],
+      get = function() return GN.db ~= nil and GN.db.hideInvites == true end,
+      set = function(v)
+        if not GN.db then return end
+        GN.db.hideInvites = v and true or false
+        refreshOptions()
+      end,
+      combatSafe = true,
+      keywords = "notifier hide blizzard group guild invite windows popup",
+    },
+    {
+      id = "notifier.unlock",
+      label = L["Move Alerts"],
+      get = function() return GN.Unlocked ~= nil and GN.Unlocked() or false end,
+      set = function(v)
+        if GN.SetUnlocked then GN.SetUnlocked(v and true or false) end
+        refreshOptions()
+      end,
+      combatSafe = true,
+      keywords = "notifier move unlock lock alerts drag position",
+    },
+    {
+      id = "notifier.matchAll",
+      label = L["Match All Grand Addons"],
+      get = Kit.Linked,
+      set = function(v) Kit.SetLinked(v and true or false); refreshOptions() end,
+      combatSafe = true,
+      keywords = "notifier theme match all grand addons link sync",
+    },
+    {
+      id = "notifier.hub",
+      label = L["Grand Minimap Button"],
+      get = Kit.HubShown,
+      set = function(v) Kit.SetHubShown(v and true or false); refreshOptions() end,
+      combatSafe = true,
+      keywords = "notifier minimap button hub icon",
+    },
+  })
+end
+if GN.OnLocaleChange then GN.OnLocaleChange(registerSettings) end
+registerSettings()
