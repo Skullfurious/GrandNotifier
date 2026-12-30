@@ -241,3 +241,49 @@ Kit.RegisterHub("notifier", {
   store = function() return GN.db end,
   refresh = function() if GN.RefreshOptions then GN.RefreshOptions() end end,
 })
+
+-- Concise status summary for the shared /gdebug command.
+local function DebugStatus()
+  local ver = "?"
+  if C_AddOns and C_AddOns.GetAddOnMetadata then
+    local ok, v = pcall(C_AddOns.GetAddOnMetadata, "GrandNotifier", "Version")
+    if ok and type(v) == "string" and v ~= "" then ver = v end
+  end
+  local onCount, total = 0, #(GN.defs or {})
+  for _, def in ipairs(GN.defs or {}) do
+    if GN.Enabled and GN.Enabled(def.key) then onCount = onCount + 1 end
+  end
+  local db = GN.db
+  return {
+    string.format("v%s | enabled=%s | theme=%s | alerts=%d/%d | errors=%d",
+      ver, db and db.enabled and "on" or "off", tostring(db and db.theme or "?"), onCount, total, #(GN.errors or {})),
+    string.format("volume=%d%% | bell=%d%% | matchAll=%s",
+      db and db.volume or 0, db and db.bellVolume or 0, Kit.Linked() and "on" or "off"),
+  }
+end
+
+-- Detailed chat breakdown for /gdebug notifier (passes "targets" through to GN.ReportTargets).
+local function DebugDetail(rest)
+  if type(rest) == "string" and rest:lower():match("^%s*targets%s*$") then
+    if GN.ReportTargets then GN.ReportTargets() end
+    return
+  end
+  local chat = DEFAULT_CHAT_FRAME
+  local function say(s)
+    if chat and chat.AddMessage then pcall(chat.AddMessage, chat, s) else print(s) end
+  end
+  local lines = DebugStatus()
+  say("|cffd9bf4d[Grand Notifier]|r " .. lines[1])
+  say("  " .. lines[2])
+  if GN.errors and #GN.errors > 0 then
+    for _, e in ipairs(GN.errors) do say("  error: " .. tostring(e)) end
+  end
+end
+
+Kit.RegisterDebug("notifier", {
+  title = "Grand Notifier",
+  order = 50,
+  aliases = { "not", "gnot" },
+  status = DebugStatus,
+  detail = DebugDetail,
+})

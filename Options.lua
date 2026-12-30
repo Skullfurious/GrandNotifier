@@ -880,9 +880,10 @@ end
 
 GN.On("PLAYER_LOGIN", registerPage)
 
-SLASH_GRANDNOTIFIER1 = "/gnot"
+SLASH_GRANDNOTIFIER1, SLASH_GRANDNOTIFIER2 = "/gnot", "/grandnotifier"
 SlashCmdList.GRANDNOTIFIER = GN.Guard("command", function(text)
-  if text == "targets" then return GN.ReportTargets() end
-  if text == "install" or text == "setup" then return GN.StartSetup() end
+  local cmd = type(text) == "string" and text:lower():match("^%s*(.-)%s*$") or ""
+  if cmd == "targets" then return GN.ReportTargets() end
+  if cmd == "install" or cmd == "setup" then return GN.StartSetup() end
   GrandNotifier_Toggle()
 end)

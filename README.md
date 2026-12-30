@@ -34,8 +34,8 @@ Grand Notifier keeps you on top of combat interrupts, incoming casts, whispers, 
 
 1. Copy `GrandNotifier` into `World of Warcraft\_forever_\Interface\AddOns\` and restart the game client.
 2. Enable **Grand Notifier** on the character select screen's AddOns list.
-3. A short setup opens the first time you log in. Run it again with `/gnot install`.
-4. Open settings via `Esc > Options > AddOns > Grand Notifier`, by **right-clicking the bell**, or via the Addon Compartment menu. Use **Move Alerts** in Options to drag the two alert zones, the kick prompt and the cast banner anywhere on screen.
+3. A short setup opens the first time you log in. Run it again with `/gnot install` (or `/grandnotifier install`).
+4. Open settings with `/gnot` (or `/grandnotifier`), via `Esc > Options > AddOns > Grand Notifier`, by **right-clicking the bell**, or via the Addon Compartment menu. Use **Move Alerts** in Options to drag the two alert zones, the kick prompt and the cast banner anywhere on screen. Run `/gdebug` for a concise status of every installed Grand addon (`/gdebug notifier` for Notifier details).
 
 ---
 

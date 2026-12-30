@@ -4,13 +4,13 @@ Alerts and a notification tray for World of Warcraft Forever (Interface 16001). 
 
 ## Status
 
-- `v1.0.0` is tagged and published on GitHub and CurseForge (`1893529`). The repo is now on dev `1.0.1` in `GrandNotifier.toc` with an empty `Unreleased` section in `CHANGELOG.txt`.
+- `v1.0.0` is tagged and published on GitHub and CurseForge (`1893529`). The repo is now on dev `1.0.1` in `GrandNotifier.toc` with an `Unreleased` section in `CHANGELOG.txt`.
 - **Next:** complete the maintainer in-game verification checklist in `NEXT_STEPS.md` and queue any 1.0.1 fixes or changes.
 - Backlog: `NEXT_STEPS.md`.
 
 ## Facts
 
-- Command: `/gnot` (`/gnot install` runs the setup). Saved variables: `GrandNotifierDB`.
+- Commands: `/gnot`, `/grandnotifier` (`/gnot install` runs the setup; plus shared `/gdebug` / `/gdebug notifier`). Saved variables: `GrandNotifierDB`.
 - Licence: GPL-3.0-or-later (`LICENSE`); outside code is listed in `NOTICE.md`.
 - Version: `## Version` in `GrandNotifier.toc`; history in `CHANGELOG.txt`.
 - Optional: Grand Creator Kit (themes), Grand Compass HUD (`Tray.lua` reads its tooltip timings, `GrandCompassHUDDB.tipP`).
