@@ -718,6 +718,16 @@ function GN.SetIconShown(shown)
   if icon then icon:SetShown(shown) end
 end
 
+-- Registers whichever bell button is currently active as a weather bounding box so snow settles on top of it.
+local function registerBellWeather()
+  if not (icon and GN.ThemeKit and GN.ThemeKit.RegisterWeatherBox) then return end
+  if GN.db and GN.db.iconStyle == "minimap" then
+    GN.ThemeKit.RegisterWeatherBox("notifier.bell", icon, { insetX = 3, topOffset = -2, priority = 85 })
+  else
+    GN.ThemeKit.RegisterWeatherBox("notifier.bell", icon, { insetX = 5, topOffset = -5, priority = 85 })
+  end
+end
+
 -- Switches between "bell" and "minimap".
 function GN.SetIconStyle(style)
   GN.db.iconStyle = style
@@ -731,6 +741,7 @@ function GN.SetIconStyle(style)
   rest()
   icon:SetShown(GN.db.minimap)
   badge()
+  registerBellWeather()
 end
 
 -- The addon menu's click handler: left for notifications, right for settings.
@@ -757,6 +768,9 @@ local function finish(b, badgeX, badgeY, hint)
   b:RegisterForDrag("LeftButton")
   b:SetScript("OnClick", GN.Guard("icon click", function(...)
     play(RING, 0) -- every click swings it afresh, even in the middle of a swing
+    if GN.ThemeKit and GN.ThemeKit.ShakeWeatherBox then
+      GN.ThemeKit.ShakeWeatherBox("notifier.bell", 1.5)
+    end
     GN.Sound(GN.db.bellSound, GN.db.bellVolume)
     GrandNotifier_Click(...)
   end))
