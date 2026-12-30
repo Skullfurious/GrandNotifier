@@ -1,5 +1,7 @@
 Grand Notifier changelog
 
+Unreleased
+
 1.0.0 (2026-12-29)
 - The addon can be shown in other languages: German, Spanish, French, Korean, Brazilian Portuguese, Russian, and Simplified and Traditional Chinese. It follows the language of the game, or the choice under Display Settings and in the setup.
 - Group and guild invites: the game's own window is hidden while the alert's buttons can answer it. It comes back in combat or when you close the alert. There is a switch under Display Settings.

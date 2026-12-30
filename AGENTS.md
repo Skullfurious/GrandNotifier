@@ -4,8 +4,8 @@ Alerts and a notification tray for World of Warcraft Forever (Interface 16001). 
 
 ## Status
 
-- The TOC says 0.2.0, and a long "Unreleased" list sits on top of it. `.pkgmeta` and `.github/workflows/release.yml` are ready; no tag or GitHub release exists yet.
-- **Next:** choose the version for the "Unreleased" changes, check `README.md` against them, and publish with `..\publish.ps1 GrandNotifier <Version>` when asked.
+- `v1.0.0` is tagged and published on GitHub and CurseForge (`1893529`). The repo is now on dev `1.0.1` in `GrandNotifier.toc` with an empty `Unreleased` section in `CHANGELOG.txt`.
+- **Next:** complete the maintainer in-game verification checklist in `NEXT_STEPS.md` and queue any 1.0.1 fixes or changes.
 - Backlog: `NEXT_STEPS.md`.
 
 ## Facts
