@@ -1,6 +1,7 @@
 Grand Notifier changelog
 
 Unreleased
+- Shared Grand Minimap Button: one movable, theme-colored button on the minimap with a hover/click tray that opens settings for every installed Grand addon (or opens Grand Notifier settings directly when installed alone). Drag to move around the minimap, right-click to hide, or toggle Grand Minimap Button under Display Settings (synced across all Grand addons). The notification bell stays separate for unread alerts.
 
 1.0.0 (2026-12-29)
 - The addon can be shown in other languages: German, Spanish, French, Korean, Brazilian Portuguese, Russian, and Simplified and Traditional Chinese. It follows the language of the game, or the choice under Display Settings and in the setup.

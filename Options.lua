@@ -680,8 +680,17 @@ local function buildDisplay(view, f)
   end), "Run Setup", "Opens the first-run setup again. Nothing is reset. /gnot install does the same.")
   view.hideInvites = check(f, "Hide the Game's Group and Guild Invite Windows", 230, -392, function(state) GN.db.hideInvites = state end, view.width - 270)
   tip(view.hideInvites, "Invite Windows", "Our alert takes the place of the game's window. In combat, or if you close the alert, the game's window comes back.")
-  header(f, "Language", 16, -436, view.width - 32)
+  header(f, "Language", 16, -436, 220)
   view.language = language(f, 16, -468, 220, function() return view.list end)
+  header(f, "Grand Addons", 256, -436, view.width - 272)
+  view.hub = check(f, "Grand Minimap Button", 256, -468, function(state) GN.ThemeKit.SetHubShown(state) end, view.width - 296)
+  view.hub:SetScript("OnEnter", GN.Guard("hub tip", function()
+    GameTooltip:SetOwner(view.hub, "ANCHOR_BOTTOM")
+    GameTooltip:SetText(L["Grand Minimap Button"], 1, 1, 1)
+    GameTooltip:AddLine(GN.ThemeKit.HubHelp(), 0.8, 0.8, 0.8, true)
+    GameTooltip:Show()
+  end))
+  view.hub:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
 -- Switches every notification on or off.
@@ -767,6 +776,7 @@ local function refresh(view)
   caption(view.style, GN.db.iconStyle == "minimap" and L["Icon: Minimap button"] or L["Icon: Floating bell"])
   view.theme:SetText(GN.ThemeKit.Label(GN.db.theme))
   view.link:SetChecked(GN.ThemeKit.Linked())
+  view.hub:SetChecked(GN.ThemeKit.HubShown())
   view.language()
   view.bellColor()
   view.bellSound:SetText(GN.SoundName(GN.db.bellSound))
@@ -833,6 +843,13 @@ local function build()
   local view = buildBody(f)
   f:SetScript("OnShow", GN.Guard("window", function() refresh(view) end))
   f:SetScript("OnHide", function() view.list:Hide() end)
+end
+
+-- Opens the settings window (leaving it open if already shown).
+function GN.OpenOptions()
+  if not GN.db then return end
+  if not window then build() end
+  window:Show()
 end
 
 -- Opens or closes the settings window.

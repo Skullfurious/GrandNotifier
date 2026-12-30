@@ -233,3 +233,11 @@ Kit.Connect({
     if GN.RefreshOptions then GN.RefreshOptions() end
   end,
 })
+
+Kit.RegisterHub("notifier", {
+  title = "Grand Notifier",
+  order = 40,
+  open = function() if GN.OpenOptions then GN.OpenOptions() else GrandNotifier_Toggle() end end,
+  store = function() return GN.db end,
+  refresh = function() if GN.RefreshOptions then GN.RefreshOptions() end end,
+})
