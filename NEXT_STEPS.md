@@ -2,7 +2,7 @@
 
 Ordered. The item being worked on is under "Next" in `AGENTS.md`; when it is done, move the first one here up.
 
-No code items queued for 1.0.1 yet.
+- **Bell snow contour (`Tray.lua` / `Weather.lua`):** replace the flat horizontal snow bar hovering on top of the bell loop with a curved/contoured snow cap (or curved box profile) that fits the bell's rounded dome/shoulders cleanly.
 
 ## To test in game (maintainer)
 

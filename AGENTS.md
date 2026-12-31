@@ -6,7 +6,7 @@ Alerts and a notification tray for World of Warcraft Forever (Interface 16001). 
 
 - `v1.0.0` is tagged and published on GitHub and CurseForge (`1893529`). The repo is now on dev `1.0.1` in `GrandNotifier.toc` with an `Unreleased` section in `CHANGELOG.txt`.
 - Registered 8 boolean settings in `GrandThemeLink.settings` (with live language refresh) and registered `notifier.bell` (floating or minimap bell button with click shake-off), `GrandNotifierTray`, `GrandNotifierWindow`, and primary popup alert plates (`notifier.alert1`, `notifier.alert2`) in `GrandThemeLink.weather`; ThemeKit scanlines and corner ornaments are wired across popup alert cards, cast/kick banners, notification tray (including `DrawPlate` corner fade), settings window, setup wizard, and dropdown lists, and verified offline.
-- **Next:** complete the maintainer in-game verification checklist in `NEXT_STEPS.md` and queue any 1.0.1 fixes or changes.
+- **Next:** bell snow contour on the floating bell button (`Tray.lua` / `Weather.lua`; see `NEXT_STEPS.md`).
 - Backlog: `NEXT_STEPS.md`.
 
 ## Facts
