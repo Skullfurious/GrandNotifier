@@ -718,13 +718,17 @@ function GN.SetIconShown(shown)
   if icon then icon:SetShown(shown) end
 end
 
--- Registers whichever bell button is currently active as a weather bounding box so snow settles on top of it.
+-- Registers whichever bell button is currently active as a curved dome weather box so snow drapes over its crown and shoulders.
 local function registerBellWeather()
   if not (icon and GN.ThemeKit and GN.ThemeKit.RegisterWeatherBox) then return end
   if GN.db and GN.db.iconStyle == "minimap" then
-    GN.ThemeKit.RegisterWeatherBox("notifier.bell", icon, { insetX = 3, topOffset = -2, priority = 85 })
+    icon._weatherShape = "dome"
+    icon._weatherDomeDrop = 7
+    GN.ThemeKit.RegisterWeatherBox("notifier.bell", icon, { insetX = 4, topOffset = -4, priority = 85, shape = "dome", domeDrop = 7 })
   else
-    GN.ThemeKit.RegisterWeatherBox("notifier.bell", icon, { insetX = 5, topOffset = -5, priority = 85 })
+    icon._weatherShape = "dome"
+    icon._weatherDomeDrop = 9
+    GN.ThemeKit.RegisterWeatherBox("notifier.bell", icon, { insetX = 13, topOffset = -12, priority = 85, shape = "dome", domeDrop = 9 })
   end
 end
 

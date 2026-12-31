@@ -5,8 +5,8 @@ Alerts and a notification tray for World of Warcraft Forever (Interface 16001). 
 ## Status
 
 - `v1.0.1` is tagged and published on GitHub and CurseForge (`1893529`). An `Unreleased` section is open in `CHANGELOG.txt`.
-- Latest: synced `ThemeKit.lua` with unified 2 px/s default scanline scroll speed, physical-pixel snapping, and a shared drift clock so tray and cards stay phase-locked, and added `scanlineScroll`/`scanlineSpeed` to `themeSig` in `Themes.lua`.
-- **Next:** bell snow contour on the floating bell button (`Tray.lua` / `Weather.lua`; see `NEXT_STEPS.md`).
+- Latest: conformed the floating bell (`insetX = 13`, `topOffset = -12`, `domeDrop = 9`) and circular minimap bell (`insetX = 4`, `topOffset = -4`, `domeDrop = 7`) in `Tray.lua` to curved `"dome"` weather boxes so snow drapes over the bell crown and shoulders below the hanging loop.
+- **Next:** none (backlog empty; see `NEXT_STEPS.md` for in-game testing).
 - Backlog: `NEXT_STEPS.md`.
 
 ## Facts
