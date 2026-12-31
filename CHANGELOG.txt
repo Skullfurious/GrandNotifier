@@ -1,5 +1,8 @@
 Grand Notifier changelog
 
+Unreleased
+- Fixed scanline speed mismatch and subpixel flicker on notifications windows, alerts, and trays: synced `ThemeKit.lua` with unified 2 px/s default scroll speed, physical-pixel snapping, and a shared drift clock so newly created notification cards stay phase-locked with the tray, and included `scanlineScroll` and `scanlineSpeed` in `themeSig`.
+
 1.0.1 (2026-12-30)
 - Shared Settings & Weather Registration: registered Grand Notifier's key boolean toggles in `GrandThemeLink.settings` (with live language updates) so addons like Grand Spotlight can search and toggle them safely, and registered the bell button (`notifier.bell`, floating or minimap style, shaking off settled snow when clicked), `GrandNotifierTray`, `GrandNotifierWindow`, and primary popup alert plates (`notifier.alert1`, `notifier.alert2`) in `GrandThemeLink.weather` for ambient weather interactions.
 - Theme-controlled scanlines and corner ornaments: popup alert cards, cast banners, the notification tray, the settings window, the setup wizard, and dropdown lists now follow the active theme's scanlines (toggle, opacity, spacing, color) and corner ornaments toggle, updating live from Grand Creator Kit and persisting standalone.

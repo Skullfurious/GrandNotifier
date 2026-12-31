@@ -210,10 +210,11 @@ local lastThemeSig
 local function themeSig(t)
   local bg, ac, tx, ed = t.bg, t.accent, t.text, t.edge or t.accent
   local sc = t.scanlineColor or bg
-  return string.format("%.3f,%.3f,%.3f|%.3f,%.3f,%.3f|%.3f,%.3f,%.3f|%.3f,%.3f,%.3f|%s|%s|%s|%s|%.3f|%d|%.3f,%.3f,%.3f|%s",
+  return string.format("%.3f,%.3f,%.3f|%.3f,%.3f,%.3f|%.3f,%.3f,%.3f|%.3f,%.3f,%.3f|%s|%s|%s|%s|%.3f|%d|%s|%.2f|%.3f,%.3f,%.3f|%s",
     bg[1], bg[2], bg[3], ac[1], ac[2], ac[3], tx[1], tx[2], tx[3], ed[1], ed[2], ed[3],
     tostring(t.font or ""), tostring(t.alpha or 0.9), tostring(t.outline ~= false),
     tostring(t.scanlines ~= false), t.scanlineAlpha or 0.28, t.scanlineSpacing or 4,
+    tostring(t.scanlineScroll ~= false), t.scanlineSpeed or 2,
     sc[1], sc[2], sc[3], tostring(t.cornerOrnaments ~= false))
 end
 
