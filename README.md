@@ -1,99 +1,68 @@
 # Grand Notifier
 
-**Themeable real-time alerts and a swipeable notification tray for World of Warcraft Forever (`1.60.1 / 1.60.2`, Interface `16001`).**
+Real-time alerts and a swipeable notification tray for World of Warcraft Forever (`1.60.1 / 1.60.2`, Interface `16001`). Tracks interrupts, incoming casts, whispers, auction sales, mail, group prompts, and character warnings with customizable banners, chat lines, sounds, taskbar flashes, and a history tray.
 
-Grand Notifier tracks combat interrupts, incoming casts, whispers, auction payouts, mail, group prompts, and character warnings with per-alert screen banners, chat lines, sounds, taskbar flashes, and a persistent history tray styled to match the other Grand addons.
+![Mail and auction alerts](docs/GrandNotifier.gif)
 
----
+## Movable Bell and Swipeable Tray
 
-## Highlights
+Click the bell to look back through your last 50 alerts grouped by day, with an unread counter right on the button. Swipe or flick any card left or right to dismiss it, or hit **Clear all** (which flips to **Undo** in case you cleared by mistake). Drag the bell anywhere on screen, resize it in Edit Mode, or drop it back onto the minimap.
 
-- **Movable Bell & Swipeable History Tray** — Left-click the bell to inspect the last 50 notifications grouped by day (with an unread counter); swipe or flick any card left/right past 150 px to dismiss it, with one-click **Clear all** that turns into **Undo**. Drag the bell anywhere on screen (or resize it in Edit Mode), or drop it back onto the minimap to reattach.
-- **Smart Whisper Grouping & Dialog Avoidance** — Repeated whispers from the same player collapse into a single live card showing the latest message and count. On-screen banners automatically shift clear of group invite, ready check, and queue popups.
-- **Per-Alert Customization** — Every alert has its own enable toggle, **Test** button, **Tray Only** switch, zone, chat output, taskbar flash, volume, and searchable sound picker (with instant preview on selection).
-- **Accept and Decline Buttons** — Invites, summons, resurrections, duels, ready checks and battlegrounds can be answered on the alert. The buttons press the ones in the game's own window and are hidden in combat.
-- **Auction & Alt-Mail Awareness** — Remembers posted auction prices, alerts when an auction sells, and tracks letters sent between your own characters on the same account so the recipient sees sender and contents at login.
-- **Themes, Scanlines & Corner Ornaments** — Shares all 24 built-in themes and custom themes from **Grand Creator Kit** with **Match All Grand Addons**. Popup alert cards, cast banners, the notification tray, settings window, setup wizard, and dropdown lists honor theme-controlled animated scrolling scanlines and corner ornaments, updating live from Creator Kit and persisting standalone. The *Cast aimed at you* banner keeps its own colors.
-- **Shared Hub, Spotlight & Ambient Weather** — Registers with the shared **Grand Minimap Button** hub (while keeping the notification bell separate for unread alerts), exposes live boolean toggles for **Grand Spotlight** `[Setting]` search, and registers the bell, tray, settings window, and alert plates with **Grand Dynamic Interface Events** (snow accumulates on the floating or minimap bell and shakes off when clicked).
-- **9 Languages** — English, German (`deDE`), Spanish (`esES` / `esMX`), French (`frFR`), Korean (`koKR`), Brazilian Portuguese (`ptBR` / `ptPT`), Russian (`ruRU`), Simplified Chinese (`zhCN`), and Traditional Chinese (`zhTW`). Switches live without a reload, with automatic Cyrillic/CJK font fallback.
+![Dismiss individual alerts](docs/GrandNotifier-Dismiss.gif)
 
----
+## What Else It Handles
 
-## Notification Categories
+- **Answer right from the alert:** Invites, summons, resurrections, duels, ready checks, and battleground queues show Accept and Decline buttons on the card outside combat.
+- **Smarter whispers and layout:** Repeated whispers from the same player fold into a single card with the latest message and count. On-screen banners shift out of the way of group invite, ready check, and queue popups.
+- **Auctions and alt mail:** Remembers the prices of auctions you post, lets you know when they sell or get outbid, and tracks mail sent between your own characters on the same account so you see who sent what when you log over.
+- **Per-alert controls:** Every alert has its own enable switch, **Test** button, **Tray Only** mode, screen zone, chat line, taskbar flash, volume slider, and searchable sound picker with instant preview.
+
+## Alert Categories
 
 | Category | Alerts |
 |---|---|
-| **Combat** | Kick / stun a cast, cast aimed at you, enemy player or creature targeting you |
-| **PvP** | Battleground ready, match starting, duel request, PvP flag enabled |
-| **Messages** | Whisper, your name mentioned in chat, new mail, friend or guild member online or offline (off by default) |
-| **Auction House** | Sold, won, outbid, expired |
-| **Group** | Ready check, group invite, guild invite, summon, resurrection, group listing applicants, invitations and declines, possible ninja loot |
-| **Character** | Gear below 25% durability, two or fewer free bag slots, marked away, about to be logged out, low breath, fatigue |
+| Combat | Kick / stun a cast, cast aimed at you, enemy player or creature targeting you |
+| PvP | Battleground ready, match starting, duel request, PvP flag enabled |
+| Messages | Whisper, your name mentioned in chat, new mail, friend or guild member online or offline (off by default) |
+| Auction House | Sold, won, outbid, expired |
+| Group | Ready check, group invite, guild invite, summon, resurrection, group listing applicants, invitations and declines, possible ninja loot |
+| Character | Gear below 25% durability, two or fewer free bag slots, marked away, about to be logged out, low breath, fatigue |
 
----
+## Forever Client Limits
 
-## Installation & Access
+WoW Forever hides certain combat and instance details from addons, so a few alerts adapt automatically:
+
+- **Kick / Stun:** Watches target and focus only. When the client hides uninterruptible flags, the `KICK` label hides while audio cues still play. Stun immunity is not detected.
+- **Cast Aimed at You:** Shows as a screen banner when target identity is hidden.
+- **Targeting:** Needs enemy nameplates and pauses inside instances.
+- **Group listings:** The client only lets its own window invite applicants, so that alert has no buttons.
+- **Possible ninja loot:** Based on Classic class rules and may miss Forever-specific weapon changes.
+- **Instances and battlegrounds:** Chat text is hidden by the client, so name-mention alerts pause while whispers continue normally.
+
+## Installation and Commands
 
 1. Copy `GrandNotifier` into `World of Warcraft\_forever_\Interface\AddOns\` and restart the game client.
-2. Enable **Grand Notifier** on the character select screen's AddOns list.
-3. A short setup opens the first time you log in. Run it again with `/gnot install` (or `/grandnotifier install`).
-4. Open settings with `/gnot` (or `/grandnotifier`), via the shared **Grand Minimap Button**, via `Esc > Options > AddOns > Grand Notifier`, by **right-clicking the bell**, or via the Addon Compartment menu. Use **Move Alerts** in Options to drag the two alert zones, the kick prompt and the cast banner anywhere on screen. Run `/gdebug` for a concise status of every installed Grand addon (`/gdebug notifier` for Notifier details).
+2. Enable **Grand Notifier** on the character select screen.
+3. A quick setup window opens on your first login (re-run it anytime with `/gnot install` or `/grandnotifier install`).
+4. Open settings with `/gnot` or `/grandnotifier`, by right-clicking the bell, from the shared **Grand Minimap Button**, or under `Esc > Options > AddOns > Grand Notifier`. Use **Move Alerts** in options to drag the alert zones, kick prompt, and cast banner where you want them. Run `/gdebug notifier` for diagnostics.
 
----
+## Themes, Languages, and Other Grand Addons
 
-## The Grand Addons Suite
+Shares the 24 built-in themes, custom Grand Creator Kit themes (including animated scanlines and corner ornaments; the *Cast aimed at you* banner keeps its own colors), Match All Grand Addons, and the Grand Minimap Button. Switches live without a reload across 9 languages (English, German, Spanish, French, Korean, Brazilian Portuguese, Russian, Simplified Chinese, and Traditional Chinese). Clicking the bell also shakes off settled snow when Grand Dynamic Interface Events is installed.
 
-All seven standalone addons for WoW Forever share the 24 built-in themes, **Match All Grand Addons**, scanline/ornament styling, and the **Grand Minimap Button**:
+Other Grand addons (each works standalone):
 
-- **Grand Compass HUD** — Rotating compass bar with integrated XP fill, party portrait arrows, and world markers.
-- **Grand Creator Kit** — Theme studio for custom colors, scanlines and corner ornaments, with live preview.
-- **Grand Navigator** — Navmesh pathfinding and multi-leg travel planning across Eastern Kingdoms, Kalimdor, and Zephras Isle.
-- **Grand Notifier** — Real-time combat, whisper, auction, mail, group, and character alerts with a swipeable tray and movable bell.
-- **Grand Radar** — Standalone see-through vector overlay map with walls, roads, solid objects, contours, and quest or service marks.
-- **Grand Spotlight** — Quick-search bar (`Ctrl+Space`) for slash commands, addon settings, live `[Setting]` and `[CVar]` toggles, and optional QuestieDB NPCs, quests, services, and places.
-- **Grand Dynamic Interface Events** — Optional snow, rain, ashes and cinders over the interface, by zone and by the weather in the game.
-
----
-
-## Client Security Limits (Secret Values)
-
-World of Warcraft Forever shields select combat and instance values from addons; Grand Notifier degrades gracefully rather than throwing errors:
-
-- **Kick / Stun:** Uninterruptible flags are hidden by the client; the `KICK` label hides automatically while audio cues still play. Watches target and focus only; stun immunity is not detected.
-- **Cast Aimed at You:** Displays as a screen banner when target identity is hidden.
-- **Targeting:** Requires enemy nameplates and is disabled inside instances.
-- **Group listings:** The game only lets its own window invite an applicant, so that alert has no buttons.
-- **Possible ninja loot:** A guess from class rules. Weapon rules start from Classic and may miss changes made in Forever.
-- **Instances & PvP Matches:** Chat text is hidden by the client, so name-mention detection pauses (whispers continue to alert normally).
-
----
-
-## Architecture
-
-| File | Role |
-|---|---|
-| `Core.lua` | Settings, event dispatch, secret-value guards |
-| `Themes.lua` | Color palettes and ThemeKit / Grand Creator Kit sync |
-| `Alerts.lua` | Sound playback, alert stacking, movable display regions |
-| `Events.lua` | Messages, auctions, PvP, group, and character hooks |
-| `Loot.lua` | Possible ninja loot: class rules and reasons |
-| `Buttons.lua` | Accept and decline buttons on alerts |
-| `Targeting.lua` | Enemy targeting and incoming-cast detection |
-| `Interrupt.lua` | Kick / stun prompt logic |
-| `Locales/` | Language choice and translation files for all 9 languages |
-| `Libs/` | LibStub and LibEditMode (unmodified, licence included) |
-| `Tray.lua` | Notification history store, swipeable tray, and bell button |
-| `Setup.lua` | First-run setup window |
-| `Options.lua` | Settings UI (Grand Compass HUD layout) |
-
----
-
-## Status
-
-Version `1.0.1`. Syntax-checked and verified against an offline Lua harness; in-game validation is ongoing.
-
----
+- [Grand Compass HUD](https://github.com/Skullfurious/Grand-Compass-HUD): rotating compass bar, XP fill, party portrait arrows, and world markers.
+- [Grand Creator Kit](https://github.com/Skullfurious/Grand-Creator-Kit): theme editor with live preview.
+- [Grand Navigator](https://github.com/Skullfurious/Grand-Navigator): walkable navmesh routing and multi-leg trip planning.
+- [Grand Radar](https://github.com/Skullfurious/Grand-Radar): see-through vector map overlay.
+- [Grand Spotlight](https://github.com/Skullfurious/Grand-Spotlight): `Ctrl+Space` quick search for commands, settings, CVars, NPCs, and quests.
+- [Grand Dynamic Interface Events](https://github.com/Skullfurious/Grand-Dynamic-Interface-Events): snow, rain, and ashes over your interface.
 
 ## License
 
 GNU General Public License v3.0 or later. See `LICENSE` and `NOTICE.md`.
+
+Creator:
+
+![Skullfurious](docs/Skullfurious-Idle.gif)
