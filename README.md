@@ -14,7 +14,7 @@ Grand Notifier tracks combat interrupts, incoming casts, whispers, auction payou
 - **Accept and Decline Buttons** — Invites, summons, resurrections, duels, ready checks and battlegrounds can be answered on the alert. The buttons press the ones in the game's own window and are hidden in combat.
 - **Auction & Alt-Mail Awareness** — Remembers posted auction prices, alerts when an auction sells, and tracks letters sent between your own characters on the same account so the recipient sees sender and contents at login.
 - **Themes, Scanlines & Corner Ornaments** — Shares all 24 built-in themes and custom themes from **Grand Creator Kit** with **Match All Grand Addons**. Popup alert cards, cast banners, the notification tray, settings window, setup wizard, and dropdown lists honor theme-controlled animated scrolling scanlines and corner ornaments, updating live from Creator Kit and persisting standalone. The *Cast aimed at you* banner keeps its own colors.
-- **Shared Hub, Spotlight & Ambient Weather** — Registers with the shared **Grand Minimap Button** hub (while keeping the notification bell separate for unread alerts), exposes live boolean toggles for **Grand Spotlight** `[Setting]` search, and registers the bell, tray, settings window, and alert plates with **Grand Weather UI** (snow accumulates on the floating or minimap bell and shakes off when clicked).
+- **Shared Hub, Spotlight & Ambient Weather** — Registers with the shared **Grand Minimap Button** hub (while keeping the notification bell separate for unread alerts), exposes live boolean toggles for **Grand Spotlight** `[Setting]` search, and registers the bell, tray, settings window, and alert plates with **Grand Dynamic Interface Events** (snow accumulates on the floating or minimap bell and shakes off when clicked).
 - **9 Languages** — English, German (`deDE`), Spanish (`esES` / `esMX`), French (`frFR`), Korean (`koKR`), Brazilian Portuguese (`ptBR` / `ptPT`), Russian (`ruRU`), Simplified Chinese (`zhCN`), and Traditional Chinese (`zhTW`). Switches live without a reload, with automatic Cyrillic/CJK font fallback.
 
 ---
@@ -51,7 +51,7 @@ All seven standalone addons for WoW Forever share the 24 built-in themes, **Matc
 - **Grand Notifier** — Real-time combat, whisper, auction, mail, group, and character alerts with a swipeable tray and movable bell.
 - **Grand Radar** — Standalone see-through vector overlay map with walls, roads, solid objects, contours, and quest or service marks.
 - **Grand Spotlight** — Quick-search bar (`Ctrl+Space`) for slash commands, addon settings, live `[Setting]` and `[CVar]` toggles, and optional QuestieDB NPCs, quests, services, and places.
-- **Grand Weather UI** — Optional snow, rain, ashes and cinders over the interface, by zone and by the weather in the game.
+- **Grand Dynamic Interface Events** — Optional snow, rain, ashes and cinders over the interface, by zone and by the weather in the game.
 
 ---
 
