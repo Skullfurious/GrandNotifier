@@ -1,6 +1,6 @@
 Grand Notifier changelog
 
-Unreleased
+1.0.2 (2027-01-01)
 - Bell snow contour: conformed the floating bell (`GrandNotifierBell`) and circular minimap bell (`GrandNotifierIcon`) weather boxes to curved `"dome"` profiles so ambient snow drapes cleanly over the bell crown and shoulders below the hanging loop instead of hovering as a flat bar, while preserving click shake-off.
 - Fixed scanline speed mismatch and subpixel flicker on notifications windows, alerts, and trays: synced `ThemeKit.lua` with unified 2 px/s default scroll speed, physical-pixel snapping, and a shared drift clock so newly created notification cards stay phase-locked with the tray, and included `scanlineScroll` and `scanlineSpeed` in `themeSig`.
 
